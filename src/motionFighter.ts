@@ -2,7 +2,7 @@
 import {SceneLoader,Scene,TransformNode,AnimationGroup,Color3,StandardMaterial} from '@babylonjs/core';
 import '@babylonjs/loaders/glTF';
 import type {FighterState} from './state';
-const files={idle:'Idle_crouching',jab:'Punch_jab_left_2',left:'Punch_jab_left_2',right:'Punch_hook_right_2',upper:'Punch_cross_right_2',hit:'Hit_to_the_head',down:'Death_fall_backwards'} as const;
+const files={idle:'Idle_relaxed',block:'Block_with_the_sword',guard:'Idle_with_a_sword',jab:'Punch_jab_left_2',left:'Punch_jab_left_2',right:'Punch_hook_right_2',upper:'Punch_cross_right_2',hit:'Hit_to_the_head',down:'Death_fall_backwards'} as const;
 type Clip=keyof typeof files;
 export async function loadFighter(scene:Scene,parent:TransformNode,color:Color3){
  const base=import.meta.env.BASE_URL+'motions/';
@@ -23,6 +23,6 @@ export async function loadFighter(scene:Scene,parent:TransformNode,color:Color3)
  for(const root of model.rootNodes)if(root instanceof TransformNode)root.parent=parent;
  const mat=new StandardMaterial('team color',scene);mat.diffuseColor=color;for(const mesh of model.meshes)if(mesh.getTotalVertices()>0)mesh.material=mat;
  let current:Clip|null=null;
- return {update(f:FighterState){const key:Clip=f.down?'down':f.impact>.35?'hit':f.attack>0?f.punch:'idle';if(key===current)return;if(current)groups.get(current)?.stop();current=key;groups.get(key)?.start(key==='idle',1)},dispose(){for(const g of groups.values())g.dispose();model.dispose();mat.dispose()}};
+ return {update(f:FighterState){const key:Clip=f.down?'down':f.impact>.35?'hit':f.block?'block':f.attack>0?f.punch:'guard';if(key===current)return;if(current)groups.get(current)?.stop();current=key;groups.get(key)?.start(key==='idle'||key==='guard'||key==='block',1)},dispose(){for(const g of groups.values())g.dispose();model.dispose();mat.dispose()}};
  }catch(e){for(const g of groups.values())g.dispose();model.dispose();throw e}
 }
