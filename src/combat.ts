@@ -1,4 +1,4 @@
-import { FighterState, type Punch } from './state';
+import { FighterState, type Punch, type SignatureStrike } from './state';
 
 export const punches = {
   jab:   { damage: 7,  cost: 8,  duration: .32, contact: .39, reach: 1.39 },
@@ -7,11 +7,22 @@ export const punches = {
   upper: { damage: 19, cost: 22, duration: .7,  contact: .46, reach: 1.23 },
 };
 
-export function attack(fighter: FighterState, punch: Punch) {
+const signatureStats = {
+  snap: { damage: 8, cost: 9, duration: .25, contact: .37, reach: 1.44 },
+  hammer: { damage: 21, cost: 23, duration: .77, contact: .54, reach: 1.32 },
+  cold: { damage: 20, cost: 19, duration: .43, contact: .44, reach: 1.30 },
+};
+
+export function strikeStats(fighter: FighterState) {
+  return fighter.signature ? signatureStats[fighter.signature] : punches[fighter.punch];
+}
+
+export function attack(fighter: FighterState, punch: Punch, signature: SignatureStrike | null = null) {
   if (fighter.grab && punch === 'left') punch = 'right';
-  const { cost, duration } = punches[punch];
+  const { cost, duration } = signature ? signatureStats[signature] : punches[punch];
   if (fighter.counterPose > 0 || fighter.cooldown > 0 || fighter.stamina < cost || fighter.down || fighter.block || fighter.dodge) return;
   fighter.punch = punch;
+  fighter.signature = signature;
   fighter.clinchPunch = fighter.grab;
   fighter.punchArm = fighter.grab || (punch !== 'left' && punch !== 'jab') ? 1 : 0;
   fighter.stamina -= cost;
@@ -34,7 +45,7 @@ function advance(fighter: FighterState, distance: number, dt: number) {
   if (!fighter.down && !fighter.offBalance) fighter.balance = Math.min(100, fighter.balance + dt * 7);
   if (fighter.down || fighter.attack <= 0) return false;
 
-  const { duration, contact, reach } = punches[fighter.punch];
+  const { duration, contact, reach } = strikeStats(fighter);
   fighter.attack = Math.max(0, fighter.attack - dt);
   if (fighter.hit || fighter.attack > duration * (1 - contact)) return false;
   fighter.hit = true;
@@ -44,7 +55,7 @@ function advance(fighter: FighterState, distance: number, dt: number) {
 function hit(attacker: FighterState, defender: FighterState) {
   if (defender.dodge) return false;
   attacker.contactTime = .12;
-  const { damage } = punches[attacker.punch];
+  const { damage } = strikeStats(attacker);
   const guarded = defender.block && defender.stamina >= 5;
   attacker.guardedContact = guarded;
   if (guarded) {
@@ -71,9 +82,9 @@ export function pullBalanceLoss(target: FighterState, speed: number) {
   return (target.attack > 0 || target.balance < 45 ? 30 : 15) + leverage * 15;
 }
 
-export function clinchCounter(actor: FighterState, rival: FighterState, kind: 'break' | 'pull', speed: number) {
+export function clinchCounter(actor: FighterState, rival: FighterState, kind: 'break' | 'pull', speed: number, sweep = false) {
   if (actor.down || rival.down || actor.attack > 0 || actor.counterCooldown > 0) return false;
-  const cost = 14;
+  const cost = sweep ? 19 : 14;
   if (actor.stamina < cost || (kind === 'break' ? !rival.grab : !actor.grab)) return false;
 
   actor.stamina -= cost;
@@ -90,7 +101,7 @@ export function clinchCounter(actor: FighterState, rival: FighterState, kind: 'b
 
   const leverage = Math.min(1, Math.max(0, speed) / 1.45);
   rival.offBalance = .55 + leverage * .45;
-  rival.balance = Math.max(0, rival.balance - pullBalanceLoss(rival, speed));
+  rival.balance = Math.max(0, rival.balance - pullBalanceLoss(rival, speed) - (sweep ? 5 : 0));
   if (rival.balance === 0) {
     rival.down = rival.fellFromClinch = true;
     actor.grab = rival.grab = false;

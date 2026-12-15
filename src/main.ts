@@ -1,12 +1,12 @@
 import { SkateMotion } from './skateMotion';
-import { Career, opponents, quickOpponent } from './career';
+import { Career, opponents, quickOpponent, harborJersey, standardStance } from './career';
 import { FightAudio } from './audio';
 
 import './style.css';import { Color3 } from '@babylonjs/core/Maths/math.color';
 import { Vector3 } from '@babylonjs/core/Maths/math.vector';
 import { CreateBox } from '@babylonjs/core/Meshes/Builders/boxBuilder';
 import {createRink} from './render';import {Character} from './character';import {setupPhysics,droppedGlove} from './physics';import {Match} from './state';import {Input} from './input';import {AI} from './ai';import {attack,tickCombat,updateGrip,clinchCounter} from './combat';import {hud,menu} from './ui';
-async function main(){const r=createRink(document.querySelector('canvas')!);await setupPhysics(r.scene,r.ice);const a=new Character(r,'Harbor',new Color3(.08,.3,.7),-.60),b=new Character(r,'Iron',new Color3(.7,.08,.1),.60);for(const x of [-2,2]){const glove=CreateBox('dropped glove',{width:.23,height:.18,depth:.32},r.scene);glove.position.set(x,.7,.7);glove.material=r.mat('glove',new Color3(.08,.1,.15));droppedGlove(r.scene,glove)}const career=new Career(), audio=new FightAudio();
+async function main(){const r=createRink(document.querySelector('canvas')!);await setupPhysics(r.scene,r.ice);const a=new Character(r,'Harbor',new Color3(.08,.3,.7),-.60),b=new Character(r,'Iron',new Color3(.7,.08,.1),.60);for(const x of [-2,2]){const glove=CreateBox('dropped glove',{width:.23,height:.18,depth:.32},r.scene);glove.position.set(x,.7,.7);glove.material=r.mat('glove',new Color3(.08,.1,.15));droppedGlove(r.scene,glove)}a.setIdentity(harborJersey,standardStance);b.setIdentity(quickOpponent.jersey,quickOpponent.stance);const career=new Career(), audio=new FightAudio();
 const careerButton=document.getElementById('career')!;
 const audioButton=document.getElementById('audio')!;
 const careerStyle=document.getElementById('careerStyle')!;
@@ -14,15 +14,16 @@ const syncCareer=()=>{
  const opponent=opponents[career.stage];
  careerButton.textContent=opponent?'CAREER · '+opponent.name:'CAREER · CHAMPION';
  careerButton.toggleAttribute('disabled',!opponent);
- careerStyle.textContent=opponent?.label??'';
+ careerStyle.textContent=opponent?opponent.label+' · '+opponent.signature:'';
  careerStyle.hidden=!opponent;
+ document.getElementById('careerRival')!.textContent=opponent?.name??quickOpponent.name;
 };
 audioButton.onclick=()=>{audio.toggle();audioButton.textContent=audio.enabled?'Sound: On':'Sound: Off'};
 syncCareer();
 let careerFight=false, activeOpponent=quickOpponent;
 const m=new Match(),input=new Input(),ai=new AI();const playerSkates=new SkateMotion(),enemySkates=new SkateMotion();let finish=0,dodgeTime=0,dodgeReady=true,knockoutStarted=false;let paused=false,blockReady=true;const blockButton=document.getElementById("block")!;
 const pullButton=document.getElementById("pull")!;
-pullButton.onpointerdown=event=>{event.preventDefault();input.counter=true;};const pauseMenu=document.getElementById("pauseMenu")!;const setPaused=(value:boolean)=>{paused=value;r.scene.physicsEnabled=!value;pauseMenu.hidden=!value;document.body.classList.toggle("paused",value);input.x=input.y=0;input.grab=input.block=input.counter=false;blockReady=true;pullButton.hidden=true;blockButton.textContent="BLOCK";input.pending=null};const start=(training:boolean, ranked=false)=>{careerFight=ranked;audio.play(580,.25);setPaused(false);m.reset(training);activeOpponent=ranked?opponents[career.stage]:quickOpponent;m.opponent=activeOpponent.name;playerSkates.reset();enemySkates.reset();finish=dodgeTime=0;dodgeReady=true;knockoutStarted=false;a.resetMotion();b.resetMotion();ai.reset();a.root.position.set(-.60,0,0);b.root.position.set(.60,0,0);input.pending=null;menu(false)};careerButton.onclick=()=>start(false,true);document.getElementById('quick')!.onclick=()=>start(false);document.getElementById('training')!.onclick=()=>start(true);document.getElementById('pause')!.onclick=()=>{if(m.active)setPaused(true)};document.getElementById('resume')!.onclick=()=>setPaused(false);document.getElementById('restart')!.onclick=()=>start(m.training,careerFight);document.getElementById('exit')!.onclick=()=>{m.active=false;setPaused(false);menu(true,'One rink. Two enforcers.');document.getElementById('quick')!.textContent='QUICK FIGHT'};let dynamic=true;try{dynamic=localStorage.getItem('dtg-camera')!=='classic'}catch{}const cameraButtons=['cameraMode','pauseCamera'];const syncCamera=()=>{for(const id of cameraButtons)document.getElementById(id)!.textContent='Camera: '+(dynamic?'Dynamic':'Classic')};for(const id of cameraButtons)document.getElementById(id)!.onclick=()=>{dynamic=!dynamic;try{localStorage.setItem('dtg-camera',dynamic?'dynamic':'classic')}catch{}syncCamera()};syncCamera();let high=false;r.setHighQuality(false);document.getElementById('quality')!.onclick=()=>{high=!high;r.engine.setHardwareScalingLevel(high?1:Math.max(1,devicePixelRatio));r.setHighQuality(high);document.getElementById('quality')!.textContent='Graphics: '+(high?'High':'Low')};window.addEventListener('resize',()=>r.engine.resize());let ui=0;r.engine.runRenderLoop(()=>{const dt=Math.min(.05,r.engine.getDeltaTime()/1000);if(m.active&&!paused&&finish===0){const p=m.player,e=m.enemy;const dodgeInput=Math.abs(input.y)>.75;
+pullButton.onpointerdown=event=>{event.preventDefault();input.counter=true;};const pauseMenu=document.getElementById("pauseMenu")!;const setPaused=(value:boolean)=>{paused=value;r.scene.physicsEnabled=!value;pauseMenu.hidden=!value;document.body.classList.toggle("paused",value);input.x=input.y=0;input.grab=input.block=input.counter=false;blockReady=true;pullButton.hidden=true;blockButton.textContent="BLOCK";input.pending=null};const start=(training:boolean, ranked=false)=>{careerFight=ranked;audio.play(580,.25);setPaused(false);m.reset(training);activeOpponent=ranked?opponents[career.stage]:quickOpponent;m.opponent=activeOpponent.name;b.setIdentity(activeOpponent.jersey,activeOpponent.stance);playerSkates.reset();enemySkates.reset();finish=dodgeTime=0;dodgeReady=true;knockoutStarted=false;a.resetMotion();b.resetMotion();ai.reset();a.root.position.set(-.60,0,0);b.root.position.set(.60,0,0);input.pending=null;menu(false)};careerButton.onclick=()=>start(false,true);document.getElementById('quick')!.onclick=()=>start(false);document.getElementById('training')!.onclick=()=>start(true);document.getElementById('pause')!.onclick=()=>{if(m.active)setPaused(true)};document.getElementById('resume')!.onclick=()=>setPaused(false);document.getElementById('restart')!.onclick=()=>start(m.training,careerFight);document.getElementById('exit')!.onclick=()=>{m.active=false;setPaused(false);menu(true,'One rink. Two enforcers.');document.getElementById('quick')!.textContent='QUICK FIGHT'};let dynamic=true;try{dynamic=localStorage.getItem('dtg-camera')!=='classic'}catch{}const cameraButtons=['cameraMode','pauseCamera'];const syncCamera=()=>{for(const id of cameraButtons)document.getElementById(id)!.textContent='Camera: '+(dynamic?'Dynamic':'Classic')};for(const id of cameraButtons)document.getElementById(id)!.onclick=()=>{dynamic=!dynamic;try{localStorage.setItem('dtg-camera',dynamic?'dynamic':'classic')}catch{}syncCamera()};syncCamera();let high=false;r.setHighQuality(false);document.getElementById('quality')!.onclick=()=>{high=!high;r.engine.setHardwareScalingLevel(high?1:Math.max(1,devicePixelRatio));r.setHighQuality(high);document.getElementById('quality')!.textContent='Graphics: '+(high?'High':'Low')};window.addEventListener('resize',()=>r.engine.resize());let ui=0;r.engine.runRenderLoop(()=>{const dt=Math.min(.05,r.engine.getDeltaTime()/1000);if(m.active&&!paused&&finish===0){const p=m.player,e=m.enemy;const dodgeInput=Math.abs(input.y)>.75;
 if(!dodgeInput)dodgeReady=true;
 dodgeTime=Math.max(0,dodgeTime-dt);
 if(dodgeInput&&dodgeReady&&!input.grab&&!input.block&&!p.attack&&p.stamina>=15){
@@ -49,14 +50,16 @@ enemySkates.step(b.root.position,dx/gapBefore*pursuit,dz/gapBefore*pursuit,dt,a.
 const distance=Math.hypot(a.root.position.x-b.root.position.x,a.root.position.z-b.root.position.z);
 const applyCounter=(actor:typeof p,rival:typeof e,own:SkateMotion,other:SkateMotion,kind:'break'|'pull',side:number)=>{
  const speed=Math.hypot(other.vx-own.vx,other.vz-own.vz);
- if(!clinchCounter(actor,rival,kind,speed))return;
+ const sweep=kind==='pull'&&side===-1&&activeOpponent.style==='clinch'&&actor.stamina>=19;
+ if(!clinchCounter(actor,rival,kind,speed,sweep))return;
  const x=dx/gapBefore*side,z=dz/gapBefore*side;
  if(kind==='break'){
   own.vx+=x*.58;own.vz+=z*.58;
   other.vx-=x*.45;other.vz-=z*.45;
  }else{
   const twist=other.vz<own.vz?-1:1;
-  other.vx+=(-z*twist+x*.24)*1.25;other.vz+=(x*twist+z*.24)*1.25;
+  const lateral=sweep?1.80:1.25;
+  other.vx+=(-z*twist+x*.24)*lateral;other.vz+=(x*twist+z*.24)*lateral;
   own.vx-=x*.18;own.vz-=z*.18;
  }
  audio.play(kind==='break'?155:83,.11);

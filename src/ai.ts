@@ -108,7 +108,7 @@ export class AI {
         return;
       }
       if (this.counterWindow > 0 && distance <= 1.39 && f.stamina >= 18) {
-        attack(f, distance <= 1.23 ? 'upper' : distance <= 1.32 ? 'right' : 'jab');
+        attack(f, distance <= 1.30 ? 'upper' : 'jab', distance <= 1.30 ? 'cold' : null);
         if (f.attack > 0) this.counterWindow = 0;
         return;
       }
@@ -129,13 +129,14 @@ export class AI {
     }
 
     if (style === 'outboxer') {
-      if (distance <= 1.39 && choice < .72) attack(f, 'jab');
+      if (distance <= 1.44 && choice < .72) attack(f, 'jab', distance >= 1.25 || choice < .40 ? 'snap' : null);
       return;
     }
 
     if (style === 'pressure') {
       if (distance <= 1.39 && choice < .92) {
-        attack(f, distance > 1.32 || f.stamina < 32 ? 'jab' : distance <= 1.23 && choice < .26 ? 'upper' : 'right');
+        if (distance <= 1.32 && f.stamina >= 30 && choice < .54) attack(f, 'right', 'hammer');
+        else attack(f, distance > 1.32 || f.stamina < 32 ? 'jab' : distance <= 1.23 && choice < .72 ? 'upper' : 'right');
       }
       return;
     }

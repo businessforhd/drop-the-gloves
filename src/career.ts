@@ -1,22 +1,52 @@
 export type FightStyle = 'outboxer' | 'pressure' | 'clinch' | 'counter' | 'balanced';
 
+export type Jersey = { primary: number; trim: number; helmet: number; number: string; crest: 'bars' | 'ring' | 'peaks' | 'diamond' };
+export type Stance = { blade: number; lean: number; crouch: number; width: number; lead: number; rear: number };
 export type Opponent = {
   name: string;
   label: string;
   style: FightStyle;
   range: number;
   pace: number;
+  jersey: Jersey;
+  stance: Stance;
+  signature: string;
 };
 
+export const standardStance: Stance = { blade: -.16, lean: .11, crouch: 0, width: .18, lead: -.85, rear: -.74 };
+export const harborJersey: Jersey = { primary: 0x145cc2, trim: 0xf1f5fa, helmet: 0x103976, number: '27', crest: 'bars' };
+const ironJersey: Jersey = { primary: 0xc02532, trim: 0xf0b348, helmet: 0x47161b, number: '44', crest: 'ring' };
+
 export const opponents: readonly Opponent[] = [
-  { name: 'ROOKIE', label: 'Outside fighter', style: 'outboxer', range: 1.31, pace: 1.02 },
-  { name: 'IRON', label: 'Pressure puncher', style: 'pressure', range: 1.00, pace: 1.36 },
-  { name: 'AVALANCHE', label: 'Clinch specialist', style: 'clinch', range: .98, pace: 1.24 },
-  { name: 'BLACK ICE', label: 'Counterpuncher', style: 'counter', range: 1.25, pace: 1.18 },
+  {
+    name: 'ROOKIE', label: 'Outside fighter', style: 'outboxer', range: 1.31, pace: 1.02,
+    jersey: { primary: 0x16833e, trim: 0xf4f8d9, helmet: 0x204b2d, number: '18', crest: 'bars' },
+    stance: { blade: -.41, lean: .04, crouch: -.04, width: .12, lead: -1.13, rear: -.66 },
+    signature: 'Snap Jab',
+  },
+  {
+    name: 'IRON', label: 'Pressure puncher', style: 'pressure', range: 1.00, pace: 1.36,
+    jersey: ironJersey,
+    stance: { blade: -.04, lean: .18, crouch: .08, width: .26, lead: -.90, rear: -.93 },
+    signature: 'Hammer Hook',
+  },
+  {
+    name: 'AVALANCHE', label: 'Clinch specialist', style: 'clinch', range: .98, pace: 1.24,
+    jersey: { primary: 0xeeeeef, trim: 0x7930a0, helmet: 0x441854, number: '68', crest: 'peaks' },
+    stance: { blade: .05, lean: .17, crouch: .17, width: .31, lead: -1.35, rear: -.79 },
+    signature: 'Jersey Sweep',
+  },
+  {
+    name: 'BLACK ICE', label: 'Counterpuncher', style: 'counter', range: 1.25, pace: 1.18,
+    jersey: { primary: 0x202638, trim: 0x51ebe7, helmet: 0x111721, number: '91', crest: 'diamond' },
+    stance: { blade: -.29, lean: .02, crouch: .10, width: .18, lead: -.96, rear: -1.19 },
+    signature: 'Cold Counter',
+  },
 ];
 
 export const quickOpponent: Opponent = {
   name: 'IRON', label: 'Balanced', style: 'balanced', range: 1.19, pace: 1.15,
+  jersey: ironJersey, stance: standardStance, signature: '',
 };
 
 const saveKey = 'dtg-career-v1';
