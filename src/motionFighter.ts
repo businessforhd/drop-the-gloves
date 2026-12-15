@@ -15,14 +15,14 @@ export async function loadFighter(scene:Scene,parent:TransformNode,color:Color3)
  const source=await SceneLoader.LoadAssetContainerAsync(base,files[key]+'.glb',scene);
  try{const original=source.animationGroups[0];if(!original)throw new Error('Missing clip '+key);
  const group=new AnimationGroup('fighter '+key,scene);
- for(const track of original.targetedAnimations){const target=nodes.get(track.target.name)||bones.get(track.target.name);if(target){const anim=track.animation.clone();anim.enableBlending=true;anim.blendingSpeed=.15;group.addTargetedAnimation(anim,target)}}
+ for(const track of original.targetedAnimations){const target=nodes.get(track.target.name)||bones.get(track.target.name);if(target){const anim=track.animation.clone();anim.enableBlending=false;group.addTargetedAnimation(anim,target)}}
  if(!group.targetedAnimations.length){group.dispose();throw new Error('No matching bones '+key)}groups.set(key,group);
  }finally{source.dispose()}
  }
  model.addAllToScene();
  for(const root of model.rootNodes)if(root instanceof TransformNode)root.parent=parent;
  const mat=new StandardMaterial('team color',scene);mat.diffuseColor=color;for(const mesh of model.meshes)if(mesh.getTotalVertices()>0)mesh.material=mat;
- let current:Clip|null=null;
- return {update(f:FighterState){const key:Clip=f.down?'down':f.impact>.35?'hit':f.block?'block':f.attack>0?f.punch:'guard';if(key===current)return;if(current)groups.get(current)?.stop();current=key;groups.get(key)?.start(key==='idle'||key==='guard'||key==='block',1)},dispose(){for(const g of groups.values())g.dispose();model.dispose();mat.dispose()}};
+ let current:Clip|null=null;const weights=new Map<Clip,number>();
+ return {update(f:FighterState,dt:number){const key:Clip=f.down?'down':f.impact>.35?'hit':f.block?'block':f.attack>0?f.punch:'guard';if(key!==current){current=key;const g=groups.get(key)!;if(g.isStarted)g.stop();g.start(key==='idle'||key==='guard'||key==='block',1);g.setWeightForAllAnimatables(weights.get(key)||0)}const fade=key==='down'?.16:key==='hit'?.08:.12;for(const [name,g] of groups){if(!g.isStarted&&name!==key)continue;const old=weights.get(name)||0;const target=name===key?1:0;const w=old+(target-old)*Math.min(1,dt/fade);weights.set(name,w);g.setWeightForAllAnimatables(w);if(name!==key&&w<.015){g.stop();weights.delete(name)}}},dispose(){for(const g of groups.values())g.dispose();model.dispose();mat.dispose()}};
  }catch(e){for(const g of groups.values())g.dispose();model.dispose();throw e}
 }
