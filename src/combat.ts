@@ -1,5 +1,58 @@
-import {FighterState,type Punch} from './state';
-const reach={jab:1.82,left:1.66,right:1.73,upper:1.48};
-const stats={jab:[7,8,.32],left:[13,14,.52],right:[15,16,.56],upper:[19,22,.7]};
-export function attack(f:FighterState,p:Punch){const [,cost,duration]=stats[p];if(f.cooldown>0||f.stamina<cost||f.down||f.block||f.dodge)return;f.punch=p;f.stamina-=cost;f.attack=duration;f.cooldown=duration+.18;f.hit=false}
-export function tick(f:FighterState,other:FighterState,dt:number,distance:number){f.impact=Math.max(0,f.impact-dt*3.8);if(f.health<=0||f.balance<=0){f.down=true;return}f.cooldown=Math.max(0,f.cooldown-dt);f.stamina=Math.min(100,f.stamina+dt*(f.grab?0:f.block?5:12));f.balance=Math.min(100,f.balance+dt*7);if(f.grab&&distance<1.65){other.balance=Math.max(0,other.balance-dt*10);f.stamina=Math.max(0,f.stamina-dt*8);if(f.stamina===0)f.grab=false}if(f.attack>0){f.attack=Math.max(0,f.attack-dt);const [damage,,duration]=stats[f.punch];if(!f.hit&&f.attack<=duration*.55){f.hit=true;if(distance<reach[f.punch]&&!other.dodge){const d=damage*(other.block?.25:1);other.impact=Math.min(1,d/15);other.recoil=f.punch==='left'?-1:1;other.health=Math.max(0,other.health-d);other.balance=Math.max(0,other.balance-d*1.8)}}}if(f.health<=0||f.balance<=0)f.down=true}
+import { FighterState, type Punch } from './state';
+
+export const punches = {
+  jab:   { damage: 7,  cost: 8,  duration: .32, contact: .39, reach: 1.82 },
+  left:  { damage: 13, cost: 14, duration: .52, contact: .48, reach: 1.66 },
+  right: { damage: 15, cost: 16, duration: .56, contact: .5,  reach: 1.73 },
+  upper: { damage: 19, cost: 22, duration: .7,  contact: .46, reach: 1.48 },
+};
+
+export function attack(fighter: FighterState, punch: Punch) {
+  const { cost, duration } = punches[punch];
+  if (fighter.cooldown > 0 || fighter.stamina < cost || fighter.down || fighter.block || fighter.dodge) return;
+  fighter.punch = punch;
+  fighter.stamina -= cost;
+  fighter.attack = duration;
+  fighter.cooldown = duration + .18;
+  fighter.hit = false;
+}
+
+function advance(fighter: FighterState, distance: number, dt: number) {
+  fighter.impact = Math.max(0, fighter.impact - dt * 3.8);
+  fighter.cooldown = Math.max(0, fighter.cooldown - dt);
+  fighter.grab &&= distance < 1.65 && fighter.stamina > 1 && !fighter.block;
+  const staminaRate = fighter.grab ? -12 : fighter.block ? 5 : fighter.attack > 0 ? 4 : 14;
+  fighter.stamina = Math.min(100, Math.max(0, fighter.stamina + dt * staminaRate));
+  fighter.balance = Math.min(100, fighter.balance + dt * 7);
+  if (fighter.down || fighter.attack <= 0) return false;
+
+  const { duration, contact, reach } = punches[fighter.punch];
+  fighter.attack = Math.max(0, fighter.attack - dt);
+  if (fighter.hit || fighter.attack > duration * (1 - contact)) return false;
+  fighter.hit = true;
+  return distance <= reach;
+}
+
+function hit(attacker: FighterState, defender: FighterState) {
+  if (defender.dodge) return false;
+  const { damage } = punches[attacker.punch];
+  const guarded = defender.block && defender.stamina >= 5;
+  if (guarded) defender.stamina = Math.max(0, defender.stamina - damage * .55);
+  defender.impact = Math.min(1, damage / (guarded ? 42 : 15));
+  defender.recoil = attacker.punch === 'left' ? -1 : 1;
+  defender.health = Math.max(0, defender.health - damage * (guarded ? .2 : 1));
+  defender.balance = Math.max(0, defender.balance - damage * (guarded ? .45 : 1.8));
+  return true;
+}
+
+export function tickCombat(player: FighterState, enemy: FighterState, dt: number, distance: number) {
+  const playerContact = advance(player, distance, dt);
+  const enemyContact = advance(enemy, distance, dt);
+  const playerLanded = playerContact && hit(player, enemy);
+  const enemyLanded = enemyContact && hit(enemy, player);
+  if (player.grab && !enemy.dodge) enemy.balance = Math.max(0, enemy.balance - 19 * dt);
+  if (enemy.grab && !player.dodge) player.balance = Math.max(0, player.balance - 19 * dt);
+  player.down = player.health <= 0 || player.balance <= 0;
+  enemy.down = enemy.health <= 0 || enemy.balance <= 0;
+  return playerLanded || enemyLanded;
+}
