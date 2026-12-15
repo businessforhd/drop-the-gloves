@@ -1,10 +1,10 @@
 import { FighterState, type Punch } from './state';
 
 export const punches = {
-  jab:   { damage: 7,  cost: 8,  duration: .32, contact: .39, reach: 1.82 },
-  left:  { damage: 13, cost: 14, duration: .52, contact: .48, reach: 1.66 },
-  right: { damage: 15, cost: 16, duration: .56, contact: .5,  reach: 1.73 },
-  upper: { damage: 19, cost: 22, duration: .7,  contact: .46, reach: 1.48 },
+  jab:   { damage: 7,  cost: 8,  duration: .32, contact: .39, reach: 1.39 },
+  left:  { damage: 13, cost: 14, duration: .52, contact: .48, reach: 1.29 },
+  right: { damage: 15, cost: 16, duration: .56, contact: .5,  reach: 1.32 },
+  upper: { damage: 19, cost: 22, duration: .7,  contact: .46, reach: 1.23 },
 };
 
 export function attack(fighter: FighterState, punch: Punch) {
