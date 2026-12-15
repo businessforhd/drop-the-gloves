@@ -1,2 +1,18 @@
-# drop-the-gloves
-A realistic 3D mobile hockey fighting game.
+# Drop the Gloves
+
+A single-player 3D hockey fighter with Quick Fight, Training and a four-opponent career. Career wins are saved in the current browser.
+
+## Run locally
+
+Use Node.js 22, then run `npm ci` and `npm run dev`. To test the production build, run `npm run build` and `npm run preview`. The production build caches its files, including Havok physics, after the first successful online load. Wait for the service worker to finish installing before disconnecting.
+
+- **Keyboard** — WASD to skate, J to jab, K and I for left and right hooks, U for uppercut, G to grab and L to block.
+- **Touch** — Use the stick to skate. Tap punch for a jab, swipe left or right for hooks, and swipe up for an uppercut.
+- **Audio** — Turn sound on from the main menu. The game synthesizes the bell and impact sounds in the browser.
+
+## Video references
+
+The NHL clips show the glove-drop and post-bout presentation. The game uses original procedural characters, poses and audio.
+
+- [MacKinnon and Clarke drop the gloves](https://www.youtube.com/watch?v=tUagdP-lU6w)
+- [Gudbranson and Deslauriers after the bout](https://www.youtube.com/watch?v=TUy3Zo1DjCY)

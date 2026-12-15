@@ -1,2 +1,35 @@
-import {attack} from './combat';import {FighterState,type Punch} from './state';
-export class AI {timer=0;update(f:FighterState,p:FighterState,dt:number,training:boolean){this.timer-=dt;if(this.timer>0)return;this.timer=.25+Math.random()*.55;f.block=false;f.dodge=false;f.grab=false;if(training)return;const r=Math.random();if(p.attack>0&&r<.55){f.block=r<.35;f.dodge=!f.block}else if(r<.72){const punches:Punch[]=['jab','left','right','upper'];attack(f,punches[Math.floor(Math.random()*4)])}else if(r<.85)f.grab=true}}
+import { attack } from './combat';
+import { FighterState } from './state';
+
+export class AI {
+  timer = 0;
+
+  update(f: FighterState, player: FighterState, dt: number, training: boolean, distance: number, level: number) {
+    this.timer -= dt;
+    if (this.timer > 0) return;
+    this.timer = .24 - level * .035 + Math.random() * (.58 - level * .09);
+    f.block = false;
+    f.dodge = false;
+    f.grab = false;
+    if (training || f.down || f.attack > 0 || distance >= 1.8) return;
+
+    const choice = Math.random();
+    if (player.attack > 0 && choice < .28 + level * .12) {
+      f.dodge = f.stamina > 38 && choice < .09;
+      f.block = !f.dodge;
+      if (f.dodge) f.stamina -= 12;
+      return;
+    }
+    if (f.stamina < 22) {
+      f.block = player.attack > 0;
+      return;
+    }
+    if (player.block && distance < 1.5 && choice < .48) {
+      f.grab = true;
+      return;
+    }
+    if (choice < .68 + level * .07) {
+      attack(f, distance > 1.5 || f.stamina < 32 ? 'jab' : choice < .16 ? 'upper' : choice < .42 ? 'left' : 'right');
+    }
+  }
+}
