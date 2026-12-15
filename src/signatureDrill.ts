@@ -8,21 +8,57 @@ type Variation = 'signature' | 'feint' | 'jab' | 'right';
 type DrillGrade = 'On time' | 'Too early' | 'Too late' | 'No counter' | 'Grip escaped' | 'Good read' | 'Bit on the feint';
 export type DrillResult = { grade: DrillGrade; move: Move; feint: boolean };
 
-class DrillMix {
-  private bag: Variation[] = [];
-  private previous: Variation | null = null;
+const variations: readonly Variation[] = ['signature', 'feint', 'jab', 'right'];
+type Debt = Record<Variation, number>;
+type SessionScore = {
+  strikes: number; onTime: number; feints: number; reads: number; tier: number;
+};
+type Progress = { completed: number; recent: SessionScore[]; debt: Debt };
+type Attempt = { variation: Variation; delay: number; tempo: number };
 
-  next() {
-    if (!this.bag.length) this.bag = ['signature', 'signature', 'feint', 'jab', 'right'];
-    const choices = this.bag.filter(move => move !== this.previous || this.bag.every(item => item === move));
-    const next = choices[Math.floor(Math.random() * choices.length)];
-    this.bag.splice(this.bag.indexOf(next), 1);
-    this.previous = next;
-    return next;
+const blankDebt = (): Debt => ({ signature: 0, feint: 0, jab: 0, right: 0 });
+const progressKey = (style: FightStyle) => 'dtg-advanced-v1-' + style;
+const rate = (part: number, total: number) => total ? Math.round(part / total * 100) : 0;
+
+export function loadDrillProgress(style: FightStyle): Progress {
+  const empty: Progress = { completed: 0, recent: [], debt: blankDebt() };
+  try {
+    const saved = JSON.parse(localStorage.getItem(progressKey(style)) ?? 'null');
+    if (!saved || !Number.isSafeInteger(saved.completed) || saved.completed < 0 || !Array.isArray(saved.recent)) return empty;
+    const recent = saved.recent.filter((value: SessionScore) => value &&
+      Number.isInteger(value.strikes) && value.strikes >= 0 && value.strikes <= 10 &&
+      Number.isInteger(value.feints) && value.feints >= 0 && value.strikes + value.feints === 10 &&
+      Number.isInteger(value.onTime) && value.onTime >= 0 && value.onTime <= value.strikes &&
+      Number.isInteger(value.reads) && value.reads >= 0 && value.reads <= value.feints &&
+      Number.isInteger(value.tier) && value.tier >= 1 && value.tier <= 3).slice(-5);
+    const debt = blankDebt();
+    for (const kind of variations) {
+      const value = saved.debt?.[kind];
+      if (typeof value === 'number' && Number.isFinite(value)) debt[kind] = Math.max(0, Math.min(4, value));
+    }
+    return { completed: Math.max(saved.completed, recent.length), recent, debt };
+  } catch {
+    return empty;
   }
-
-
 }
+
+export function formatDrillProgress(progress: Progress) {
+  if (!progress.recent.length) return 'No completed Advanced sessions for this rival.';
+  const first = progress.completed - progress.recent.length + 1;
+  return progress.recent.slice(-3).map((entry, index, shown) => {
+    const number = first + progress.recent.length - shown.length + index;
+    return 'Session '+number+' � '+rate(entry.onTime,entry.strikes)+'% on time � '+rate(entry.reads,entry.feints)+'% feints read � Tempo '+entry.tier;
+  }).join('\n');
+}
+
+function category(result: DrillResult): Variation {
+  return result.feint ? 'feint' : result.move === 'jab' || result.move === 'right' ? result.move : 'signature';
+}
+
+function succeeded(result: DrillResult) {
+  return result.grade === 'On time' || result.grade === 'Good read';
+}
+
 type Controls = { block: boolean; dodge: boolean; retreat: boolean; break: boolean };
 
 const moveForStyle: Partial<Record<FightStyle, SignatureMove>> = {
@@ -51,17 +87,60 @@ const practice: Record<Move, string> = {
 
 export class AdvancedSession {
   readonly length = 10;
-  private mix = new DrillMix();
+  private baseline: Variation[] = ['signature', 'signature', 'feint', 'jab', 'right'];
+  private previous: Variation | null = null;
+  private run = 0;
+  private progress: Progress;
+  private debt: Debt;
+  private peakTier = 1;
+  private saved = false;
+  constructor(private style: FightStyle) {
+    this.progress = loadDrillProgress(style);
+    this.debt = { ...this.progress.debt };
+  }
+
+  private tempoTier() {
+    const recent = this.progress.recent.slice(-3);
+    const live = this.results.slice(-6);
+    const strikes = recent.reduce((sum, s) => sum + s.strikes, 0) + live.filter(r => !r.feint).length;
+    const feints = recent.reduce((sum, s) => sum + s.feints, 0) + live.filter(r => r.feint).length;
+    const onTime = recent.reduce((sum, s) => sum + s.onTime, 0) + live.filter(r => r.grade === 'On time').length;
+    const reads = recent.reduce((sum, s) => sum + s.reads, 0) + live.filter(r => r.grade === 'Good read').length;
+    if (strikes >= 8 && feints >= 2 && onTime / strikes >= .82 && reads / feints >= .75) return 3;
+    if (strikes >= 3 && onTime / strikes >= .65 && (!feints || reads / feints >= .45)) return 2;
+    return 1;
+  }
   private results: DrillResult[] = [];
   private feedbackTime = 0;
   get completed() { return this.results.length; }
   get attempt() { return Math.min(this.completed + 1, this.length); }
   get complete() { return this.completed === this.length; }
 
-  next() { return this.mix.next(); }
+  next(): Attempt {
+    const baselineSlot = this.completed < 2 || this.completed < 9 && this.completed % 2 === 1;
+    const pool = baselineSlot && this.baseline.length ? this.baseline : variations;
+    const eligible = pool.filter(move => move !== this.previous || this.run < 2);
+    const choices = eligible.length ? eligible : pool;
+    const weight = (move: Variation) => 1 + (baselineSlot ? 0 : this.debt[move] * 3);
+    let draw = Math.random() * choices.reduce((sum, move) => sum + weight(move), 0);
+    const variation = choices.find(move => (draw -= weight(move)) < 0) ?? choices[choices.length - 1];
+    if (pool === this.baseline) this.baseline.splice(this.baseline.indexOf(variation), 1);
+    this.run = variation === this.previous ? this.run + 1 : 1;
+    this.previous = variation;
+    const tier = this.tempoTier();
+    this.peakTier = Math.max(this.peakTier, tier);
+    const spread = [0, .04, .15, .23][tier];
+    return {
+      variation,
+      delay: .85 + (Math.random() - .5) * [.0, .58, .99, 1.30][tier],
+      tempo: 1 + (Math.random() * 2 - 1) * spread,
+    };
+  }
 
   record(result: DrillResult) {
     this.results.push(result);
+    const kind = category(result);
+    this.debt[kind] = Math.max(0, Math.min(4, this.debt[kind] + (succeeded(result) ? -.75 : 1)));
     this.feedbackTime = 1.35;
   }
 
@@ -87,7 +166,18 @@ export class AdvancedSession {
     const advice = targets.map(([move]) => moveNames[move] + ' — ' + practice[move]);
     if (bites > 0) advice.push('Feints — Watch for the follow-through before you commit to a dodge or grip break.');
     if (!advice.length) advice.push('Try another rival to practice a different signature windup.');
+    if (this.complete && !this.saved) {
+      this.saved = true;
+      const score = { strikes: strikes.length, feints: feints.length, onTime, reads, tier: this.peakTier };
+      this.progress = {
+        completed: this.progress.completed + 1,
+        recent: [...this.progress.recent, score].slice(-5),
+        debt: this.debt,
+      };
+      try { localStorage.setItem(progressKey(this.style), JSON.stringify(this.progress)); } catch {}
+    }
     return {
+      history: formatDrillProgress(this.progress),
       timing: onTime+' / '+strikes.length+' on time · '+early+' early · '+late+' late · '+missed+' missed',
       feints: reads+' / '+feints.length+' feints read · '+bites+(bites === 1 ? ' bite' : ' bites'),
       advice,
@@ -104,6 +194,7 @@ export class SignatureDrill {
   private elapsed = 0;
   private launchAt: number;
   private feint: boolean;
+  private tempo: number;
   readonly advanced: boolean;
   private releaseAt: number | null = null;
   private reactedToFeint = false;
@@ -116,12 +207,14 @@ export class SignatureDrill {
   constructor(
     style: FightStyle,
     private show: (headline: string, description: string, result?: DrillResult) => void,
-    variation: Variation | null = null,
+    attempt: Attempt | null = null,
   ) {
-    this.advanced = variation !== null;
+    const variation = attempt?.variation ?? null;
+    this.advanced = attempt !== null;
     this.feint = variation === 'feint';
     this.move = variation === 'jab' || variation === 'right' ? variation : moveForStyle[style]!;
-    this.launchAt = this.advanced ? .55 + Math.random() * .75 : setupTime;
+    this.launchAt = attempt?.delay ?? setupTime;
+    this.tempo = attempt?.tempo ?? 1;
     this.show(this.advanced ? 'Watch the opponent' : 'Get ready', this.advanced ? '' : moves[this.move].prompt);
   }
 
@@ -131,6 +224,7 @@ export class SignatureDrill {
     if (this.move === 'sweep' && this.elapsed <= dt) enemy.grab = true;
     if (!this.launched && this.elapsed >= this.launchAt) {
       this.launched = true;
+      enemy.windupScale = this.tempo;
       if (!this.advanced) this.show('Read the windup', moves[this.move].prompt);
       if (this.move === 'sweep') {
         if (!startSweep(enemy, player)) {
@@ -146,7 +240,7 @@ export class SignatureDrill {
     if (!this.feint || !this.launched || this.releaseAt !== null) return;
 
     const stats = strikeStats(enemy);
-    const commitment = this.move === 'sweep' ? .34 : stats.duration * stats.contact * .63;
+    const commitment = this.move === 'sweep' ? .34 * this.tempo : stats.duration * stats.contact * .63;
     if (this.elapsed - this.launchAt + dt < commitment) return;
     enemy.attack = 0;
     enemy.sweepWindup = 0;

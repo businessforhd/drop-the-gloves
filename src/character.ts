@@ -123,7 +123,7 @@ pose(f: FighterState, opponent: Character, motion: SkateMotion, dt: number) {
  };
  const naturalStrike = f.attack > 0 ? ease((progress - contact + .24) / .24) * (1 - ease((progress - contact) / .43)) : 0;
  const strike = Math.max(naturalStrike, Math.min(1, f.contactTime / .075));
- const sweepLoad = ease((sweepWindupDuration - f.sweepWindup) / .33) * Number(f.sweepWindup > 0);
+ const sweepLoad = ease((sweepWindupDuration * f.windupScale - f.sweepWindup) / .33) * Number(f.sweepWindup > 0);
  const load = f.attack > 0 ? ease(progress / .13) * (1 - ease((progress - .13) / (contact - .15))) : 0;
  const strikingArm = f.punchArm;
  const direction = strikingArm === 0 ? -1 : 1;

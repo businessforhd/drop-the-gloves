@@ -34,3 +34,5 @@ body.paused #drillPanel{display:none}
 #drillSummary p{margin:7px 0 11px;color:#e4edf8}
 #drillSummary ul{padding-left:18px;text-align:left;margin:6px 0 10px}
 #drillSummary li+li{margin-top:6px}
+#recentDrills,#drillHistory{white-space:pre-line;font-size:11px;line-height:1.35;color:#c9d9eb}
+#trainingMenu,#drillPanel.session-summary{max-height:100dvh;overflow:auto}

@@ -24,7 +24,7 @@ export function createSignatureTell() {
     }
     if (!move) return;
     const stats = strikeStats(fighter);
-    const fraction = move === 'sweep' ? fighter.sweepWindup / sweepWindupDuration :
+    const fraction = move === 'sweep' ? fighter.sweepWindup / (sweepWindupDuration * fighter.windupScale) :
       1 - (stats.duration - fighter.attack) / (stats.duration * stats.contact);
     bar.style.transform = 'scaleX(' + Math.max(0, Math.min(1, fraction)) + ')';
   };

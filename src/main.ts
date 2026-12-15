@@ -1,4 +1,4 @@
-import { AdvancedSession, SignatureDrill, type DrillResult } from './signatureDrill';
+import { AdvancedSession, SignatureDrill, formatDrillProgress, loadDrillProgress, type DrillResult } from './signatureDrill';
 import { createSignatureTell } from './signatureTell';
 import { SkateMotion } from './skateMotion';
 import { Career, opponents, quickOpponent, harborJersey, standardStance } from './career';
@@ -33,6 +33,15 @@ const drillProgress=document.getElementById('drillProgress')!;
 const drillSummary=document.getElementById('drillSummary')!;
 const drillFeints=document.getElementById('drillFeints')!;
 const drillAdvice=document.getElementById('drillAdvice')!;
+const recentDrills=document.getElementById('recentDrills')!;
+const drillHistory=document.getElementById('drillHistory')!;
+const updateDrillHistory=()=>{
+ recentDrills.hidden=!advancedSelect.checked;
+ if(advancedSelect.checked){
+  recentDrills.textContent=formatDrillProgress(loadDrillProgress(opponents[Number(drillSelect.value)].style));
+ }
+};
+drillSelect.onchange=advancedSelect.onchange=updateDrillHistory;
 const replayButton=document.getElementById('replayDrill')!;
 const drillHeadline=document.getElementById('drillHeadline')!;
 const drillDescription=document.getElementById('drillDescription')!;
@@ -59,6 +68,7 @@ const showSessionSummary=(finished:AdvancedSession)=>{
  drillHeadline.textContent='Session complete';
  drillDescription.textContent=report.timing;
  drillFeints.textContent=report.feints;
+ drillHistory.textContent=report.history;
  drillAdvice.replaceChildren(...report.advice.map(tip=>{
   const item=document.createElement('li');item.textContent=tip;return item;
  }));
@@ -92,7 +102,7 @@ const start=(training:boolean, ranked=false, selectedDrill:number|null=null)=>{
  b.setIdentity(activeOpponent.jersey,activeOpponent.stance);
  if(selectedDrill!==null){
   drillIndex=selectedDrill;
-  session=advancedSelect.checked?new AdvancedSession():null;
+  session=advancedSelect.checked?new AdvancedSession(activeOpponent.style):null;
   startAttempt();
   replayButton.textContent='REPLAY';
   drillPanel.hidden=false;
@@ -101,7 +111,7 @@ const start=(training:boolean, ranked=false, selectedDrill:number|null=null)=>{
  menu(false);
 };careerButton.onclick=()=>start(false,true);document.getElementById('quick')!.onclick=()=>start(false);const openTraining=()=>{
  m.active=false;setPaused(false);clearDrill();menu(false);
- document.body.classList.remove('in-fight');trainingMenu.hidden=false;drillSelect.focus();
+ document.body.classList.remove('in-fight');trainingMenu.hidden=false;updateDrillHistory();drillSelect.focus();
 };
 document.getElementById('training')!.onclick=openTraining;
 document.getElementById('trainingBack')!.onclick=()=>{trainingMenu.hidden=true;menu(true);};

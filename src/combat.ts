@@ -14,7 +14,8 @@ const signatureStats = {
 };
 
 export function strikeStats(fighter: FighterState) {
-  return fighter.signature ? signatureStats[fighter.signature] : punches[fighter.punch];
+  const stats = fighter.signature ? signatureStats[fighter.signature] : punches[fighter.punch];
+  return fighter.windupScale === 1 ? stats : { ...stats, duration: stats.duration * fighter.windupScale };
 }
 
 export function attack(fighter: FighterState, punch: Punch, signature: SignatureStrike | null = null) {
@@ -26,8 +27,8 @@ export function attack(fighter: FighterState, punch: Punch, signature: Signature
   fighter.clinchPunch = fighter.grab;
   fighter.punchArm = fighter.grab || (punch !== 'left' && punch !== 'jab') ? 1 : 0;
   fighter.stamina -= cost;
-  fighter.attack = duration;
-  fighter.cooldown = duration + (signature === 'hammer' ? .38 : .18);
+  fighter.attack = duration * fighter.windupScale;
+  fighter.cooldown = fighter.attack + (signature === 'hammer' ? .38 : .18);
   fighter.hit = false;
 }
 
@@ -83,7 +84,7 @@ export const sweepWindupDuration = .62;
 export function startSweep(actor: FighterState, target: FighterState) {
   if (actor.sweepWindup > 0 || !actor.grab || actor.stamina < 25 || actor.attack > 0 ||
     actor.counterCooldown > 0 || actor.down || target.down) return false;
-  actor.sweepWindup = sweepWindupDuration;
+  actor.sweepWindup = sweepWindupDuration * actor.windupScale;
   return true;
 }
 
