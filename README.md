@@ -12,6 +12,10 @@ Use Node.js 22, then run `npm ci` and `npm run dev`. To test the production buil
 
 Hold G or the Grab button near your opponent to clinch. Skate while holding to tug them across the ice. Punch inputs use the free hand until you let go. Tap Block when it reads Break to peel off an opponent's grip. Tap Pull or press Space while holding a jersey to yank the opponent off balance. Pulls work best when the other fighter is moving, punching, or already low on balance. A clinch takedown ends the bout.
 
+## Career rematches
+
+Open Career Rivals to replay any opponent you've defeated. Rematches use the rival's original style and difficulty and do not advance the career. After winning the championship, the Career button opens the full roster.
+
 ## Signature drills
 
 Open Training, select a rival, and choose Start Drill. Use the normal fight controls to answer their signature move. The feedback panel explains the timing and offers Replay or Change Drill. Free Training is available from the same menu. Turn on Advanced to hide the live hints and mix signature moves with regular attacks and feints. Advanced runs ten attempts automatically. Read the brief timing feedback between attacks, then check the end-of-session report for your timing, feint reads, and practice priorities. Missed attacks and feints get extra repetitions, and stronger recent scores widen the timing variation. Completed sessions are saved per rival in the current browser.

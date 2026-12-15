@@ -15,7 +15,7 @@ const careerStyle=document.getElementById('careerStyle')!;
 const syncCareer=()=>{
  const opponent=opponents[career.stage];
  careerButton.textContent=opponent?'CAREER · '+opponent.name:'CAREER · CHAMPION';
- careerButton.toggleAttribute('disabled',!opponent);
+ careerButton.setAttribute('aria-label',opponent?'Continue career against '+opponent.name:'Champion · Open career rivals');
  careerStyle.textContent=opponent?opponent.label+' · '+opponent.signature:'';
  careerStyle.hidden=!opponent;
  document.getElementById('careerRival')!.textContent=opponent?.name??quickOpponent.name;
@@ -23,8 +23,15 @@ const syncCareer=()=>{
 audioButton.onclick=()=>{audio.toggle();audioButton.textContent=audio.enabled?'Sound: On':'Sound: Off'};
 syncCareer();
 const showSignatureTell=createSignatureTell();
+let rematchIndex:number|null=null;
 let careerFight=false, activeOpponent=quickOpponent, drill: SignatureDrill | null=null, drillIndex: number | null=null;
 const trainingMenu=document.getElementById('trainingMenu')!;
+const rivalMenu=document.getElementById('rivalMenu')!;
+const rivalList=document.getElementById('rivalList')!;
+const rivalStatus=document.getElementById('rivalStatus')!;
+const rivalsBack=document.getElementById('rivalsBack')!;
+const fightMode=document.getElementById('fightMode')!;
+const rivalsButton=document.getElementById('rivals')!;
 const drillSelect=document.getElementById('drillOpponent') as HTMLSelectElement;
 const drillPanel=document.getElementById('drillPanel')!;
 const advancedSelect=document.getElementById('advancedDrill') as HTMLInputElement;
@@ -95,10 +102,12 @@ const startAttempt=()=>{
  drillProgress.hidden=!session;
  if(session)drillProgress.textContent='Attempt '+session.attempt+' / '+session.length;
 };
-const start=(training:boolean, ranked=false, selectedDrill:number|null=null)=>{
- clearDrill();trainingMenu.hidden=true;careerFight=ranked;
+const start=(training:boolean, ranked=false, selectedDrill:number|null=null, rival:number|null=null)=>{
+ clearDrill();trainingMenu.hidden=true;rivalMenu.hidden=true;careerFight=ranked;rematchIndex=rival;
+ fightMode.textContent=rival!==null?'REMATCH':training?'TRAINING':'ROUND 01';
  audio.play(580,.25);setPaused(false);
- activeOpponent=selectedDrill!==null?opponents[selectedDrill]:ranked?opponents[career.stage]:quickOpponent;
+ const index=selectedDrill??rival??(ranked?career.stage:null);
+ activeOpponent=index===null?quickOpponent:opponents[index];
  b.setIdentity(activeOpponent.jersey,activeOpponent.stance);
  if(selectedDrill!==null){
   drillIndex=selectedDrill;
@@ -109,7 +118,30 @@ const start=(training:boolean, ranked=false, selectedDrill:number|null=null)=>{
   document.body.classList.add('drilling');
  }else resetBout(training);
  menu(false);
-};careerButton.onclick=()=>start(false,true);document.getElementById('quick')!.onclick=()=>start(false);const openTraining=()=>{
+};
+const openRivals=()=>{
+ m.active=false;setPaused(false);clearDrill();menu(false);
+ document.body.classList.remove('in-fight');
+ rivalStatus.textContent=career.stage===opponents.length?'Champion · All rivals unlocked':career.stage+' / '+opponents.length+' rivals defeated';
+ rivalList.replaceChildren(...opponents.map((opponent,index)=>{
+  const row=document.createElement('button');
+  const identity=document.createElement('strong');
+  const detail=document.createElement('small');
+  const status=document.createElement('span');
+  identity.textContent=opponent.name;
+  detail.textContent=opponent.label+' · '+opponent.signature;
+  status.textContent=index<career.stage?'REMATCH':'LOCKED';
+  row.disabled=index>=career.stage;
+  row.append(identity,detail,status);
+  row.onclick=()=>start(false,false,null,index);
+  return row;
+ }));
+ rivalMenu.hidden=false;
+ (rivalList.querySelector<HTMLButtonElement>('button:not(:disabled)')??rivalsBack).focus();
+};
+rivalsButton.onclick=openRivals;
+rivalsBack.onclick=()=>{rivalMenu.hidden=true;menu(true);rivalsButton.focus();};
+careerButton.onclick=()=>career.stage<opponents.length?start(false,true):openRivals();document.getElementById('quick')!.onclick=()=>start(false);const openTraining=()=>{
  m.active=false;setPaused(false);clearDrill();menu(false);
  document.body.classList.remove('in-fight');trainingMenu.hidden=false;updateDrillHistory();drillSelect.focus();
 };
@@ -120,7 +152,7 @@ document.getElementById('startDrill')!.onclick=()=>{
  start(true,false,Number(drillSelect.value));
 };
 replayButton.onclick=()=>start(true,false,drillIndex);
-document.getElementById('changeDrill')!.onclick=openTraining;document.getElementById('pause')!.onclick=()=>{if(m.active)setPaused(true)};document.getElementById('resume')!.onclick=()=>setPaused(false);document.getElementById('restart')!.onclick=()=>start(m.training,careerFight,drillIndex);document.getElementById('exit')!.onclick=()=>{m.active=false;setPaused(false);clearDrill();menu(true,'One rink. Two enforcers.');document.getElementById('quick')!.textContent='QUICK FIGHT'};let dynamic=true;try{dynamic=localStorage.getItem('dtg-camera')!=='classic'}catch{}const cameraButtons=['cameraMode','pauseCamera'];const syncCamera=()=>{for(const id of cameraButtons)document.getElementById(id)!.textContent='Camera: '+(dynamic?'Dynamic':'Classic')};for(const id of cameraButtons)document.getElementById(id)!.onclick=()=>{dynamic=!dynamic;try{localStorage.setItem('dtg-camera',dynamic?'dynamic':'classic')}catch{}syncCamera()};syncCamera();let high=false;r.setHighQuality(false);document.getElementById('quality')!.onclick=()=>{high=!high;r.engine.setHardwareScalingLevel(high?1:Math.max(1,devicePixelRatio));r.setHighQuality(high);document.getElementById('quality')!.textContent='Graphics: '+(high?'High':'Low')};window.addEventListener('resize',()=>r.engine.resize());let ui=0;r.engine.runRenderLoop(()=>{const dt=Math.min(.05,r.engine.getDeltaTime()/1000);
+document.getElementById('changeDrill')!.onclick=openTraining;document.getElementById('pause')!.onclick=()=>{if(m.active)setPaused(true)};document.getElementById('resume')!.onclick=()=>setPaused(false);document.getElementById('restart')!.onclick=()=>start(m.training,careerFight,drillIndex,rematchIndex);document.getElementById('exit')!.onclick=()=>{m.active=false;setPaused(false);clearDrill();menu(true,'One rink. Two enforcers.');document.getElementById('quick')!.textContent='QUICK FIGHT'};let dynamic=true;try{dynamic=localStorage.getItem('dtg-camera')!=='classic'}catch{}const cameraButtons=['cameraMode','pauseCamera'];const syncCamera=()=>{for(const id of cameraButtons)document.getElementById(id)!.textContent='Camera: '+(dynamic?'Dynamic':'Classic')};for(const id of cameraButtons)document.getElementById(id)!.onclick=()=>{dynamic=!dynamic;try{localStorage.setItem('dtg-camera',dynamic?'dynamic':'classic')}catch{}syncCamera()};syncCamera();let high=false;r.setHighQuality(false);document.getElementById('quality')!.onclick=()=>{high=!high;r.engine.setHardwareScalingLevel(high?1:Math.max(1,devicePixelRatio));r.setHighQuality(high);document.getElementById('quality')!.textContent='Graphics: '+(high?'High':'Low')};window.addEventListener('resize',()=>r.engine.resize());let ui=0;r.engine.runRenderLoop(()=>{const dt=Math.min(.05,r.engine.getDeltaTime()/1000);
 if(!paused&&session?.tick(dt)){
  if(session.complete)showSessionSummary(session);
  else startAttempt();
@@ -169,7 +201,7 @@ const applyCounter=(actor:typeof p,rival:typeof e,own:SkateMotion,other:SkateMot
 drill?.observeInput({block:input.block,dodge:dodgeInput,retreat:input.x<-.35,break:blockEdge||counterPressed});
 const brokeGrip=counterPressed&&applyCounter(p,e,playerSkates,enemySkates,playerCounter,1)&&playerCounter==='break';
 const relativeSpeed=Math.hypot(playerSkates.vx-enemySkates.vx,playerSkates.vz-enemySkates.vz);
-const enemyCounter=ai.update(e,p,dt,m.training,distance,careerFight?career.stage:1,input.grab,relativeSpeed,activeOpponent.style);
+const enemyCounter=ai.update(e,p,dt,m.training,distance,rematchIndex??(careerFight?career.stage:1),input.grab,relativeSpeed,activeOpponent.style);
 updateGrip(e,p,e.grab,distance);
 let swept=false;
 if(advanceSweep(e,p,dt)){
@@ -216,7 +248,7 @@ if(!knockoutStarted){
 if(!m.player.down&&m.enemy.down){playerSkates.step(a.root.position,input.x,-input.y,dt,-2.5,2.5,1.35);}finish=Math.max(0,finish-dt);if(finish===0){const p=m.player,e=m.enemy;m.active=false;const result=p.down&&e.down?0:p.down?-1:e.down?1:Math.sign(p.health-e.health);
 if(careerFight&&result>0){career.win();syncCareer()}
 audio.play(result>0?730:300,.35);
-menu(true,result>0?(careerFight&&career.stage===opponents.length?'Career complete · Champion':e.fellFromClinch?'You win by takedown!':e.down?'You win by knockout!':'You win on points!'):result<0?(p.fellFromClinch?'Opponent wins by takedown':'Opponent wins'):'Draw');document.getElementById('quick')!.textContent='Fight again'}}a.updateJersey(m.player.pulled);b.updateJersey(m.enemy.pulled);a.pose(m.player,b,playerSkates,paused?0:dt);
+menu(true,result>0?(careerFight&&career.stage===opponents.length?'Career complete · Champion':e.fellFromClinch?'You win by takedown!':e.down?'You win by knockout!':'You win on points!'):result<0?(p.fellFromClinch?'Opponent wins by takedown':'Opponent wins'):'Draw');document.getElementById('quick')!.textContent=careerFight||rematchIndex!==null||m.training?'QUICK FIGHT':'FIGHT AGAIN'}}a.updateJersey(m.player.pulled);b.updateJersey(m.enemy.pulled);a.pose(m.player,b,playerSkates,paused?0:dt);
 b.pose(m.enemy,a,enemySkates,paused?0:dt);
 showSignatureTell(m.enemy,m.active&&!paused&&finish===0&&!drill?.advanced);
 if(!paused&&!knockoutStarted&&finish>0&&finish<2.90&&(m.player.down||m.enemy.down)){
