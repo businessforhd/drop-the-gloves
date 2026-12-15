@@ -52,7 +52,7 @@ function advance(fighter: FighterState, distance: number, dt: number) {
   return distance <= reach;
 }
 
-function hit(attacker: FighterState, defender: FighterState) {
+function hit(attacker: FighterState, defender: FighterState): false | "blocked" | "clean" {
   if (defender.dodge) return false;
   attacker.contactTime = .12;
   const { damage } = strikeStats(attacker);

@@ -13,3 +13,16 @@ button:disabled{opacity:.55;cursor:default}
 #signatureTell span{color:#f4f7ff;font-size:11px;margin:3px 0 6px}
 .tellTrack{background:#ffffff24;height:3px;overflow:hidden}
 .tellTrack i{display:block;background:#ffd78e;height:100%;transform-origin:left}
+#trainingMenu{position:absolute;inset:0;z-index:5;display:grid;place-items:center;background:#07101deb;padding:12px}
+#trainingMenu .menu-card{width:min(100%,330px)}
+#trainingMenu label{margin-top:6px}
+#drillOpponent{font:inherit;color:#f5f8fc;background:#192a42;border:1px solid #71869e;border-radius:6px;padding:8px}
+#drillPanel{position:absolute;z-index:3;bottom:max(5%,env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);width:min(53vw,370px);background:#0b1424f2;border:1px solid #71869e;border-radius:7px;text-align:center;padding:8px}
+#drillPanel strong,#drillPanel span{display:block}
+#drillPanel strong{color:#ffd78e}
+#drillPanel span{font-size:11px;margin-top:4px}
+#drillActions{display:flex;justify-content:center;gap:6px;margin-top:6px}
+#drillActions button{padding:5px 8px;font-size:10px}
+body.drilling #camera{display:none}
+@media(orientation:portrait){#drillPanel{bottom:20%;width:min(75vw,370px)}}
+body.paused #drillPanel{display:none}
