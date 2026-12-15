@@ -1,0 +1,3 @@
+export type Punch='jab'|'left'|'right'|'upper';
+export class FighterState {health=100; stamina=100; balance=100; attack=0; cooldown=0; punch:Punch='jab'; block=false; grab=false; dodge=false; down=false; hit=false; reset(){Object.assign(this,new FighterState())}}
+export class Match {player=new FighterState(); enemy=new FighterState(); active=false; training=false; time=60; reset(training:boolean){this.player.reset();this.enemy.reset();this.training=training;this.time=60;this.active=true}}

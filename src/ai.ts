@@ -1,0 +1,2 @@
+import {attack} from './combat';import {FighterState,type Punch} from './state';
+export class AI {timer=0;update(f:FighterState,p:FighterState,dt:number,training:boolean){this.timer-=dt;if(this.timer>0)return;this.timer=.25+Math.random()*.55;f.block=false;f.dodge=false;f.grab=false;if(training)return;const r=Math.random();if(p.attack>0&&r<.55){f.block=r<.35;f.dodge=!f.block}else if(r<.72){const punches:Punch[]=['jab','left','right','upper'];attack(f,punches[Math.floor(Math.random()*4)])}else if(r<.85)f.grab=true}}

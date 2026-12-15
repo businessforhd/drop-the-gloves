@@ -1,0 +1,3 @@
+import HavokPhysics from '@babylonjs/havok';import {Scene,HavokPlugin,Vector3,PhysicsAggregate,PhysicsShapeType,Mesh} from '@babylonjs/core';
+export async function setupPhysics(scene:Scene,ice:Mesh){const havok=await HavokPhysics();scene.enablePhysics(new Vector3(0,-9.81,0),new HavokPlugin(true,havok));new PhysicsAggregate(ice,PhysicsShapeType.BOX,{mass:0,friction:.15},scene)}
+export function droppedGlove(scene:Scene,mesh:Mesh){new PhysicsAggregate(mesh,PhysicsShapeType.BOX,{mass:.25,restitution:.25,friction:.2},scene)}
