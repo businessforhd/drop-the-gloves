@@ -14,7 +14,7 @@ Hold G or the Grab button near your opponent to clinch. Skate while holding to t
 
 ## Career rematches
 
-Open Career Rivals to replay any opponent you've defeated. Rematches use the rival's original style and difficulty and do not advance the career. After winning the championship, the Career button opens the full roster.
+Open Career Rivals to replay any opponent you've defeated. Rematches use the rival's original style and difficulty and do not advance the career. After winning the championship, the Career button opens the full roster. Each rival has a challenge based on their signature move. The roster shows your best objective progress or fastest successful clear.
 
 ## Signature drills
 

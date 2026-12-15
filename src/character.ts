@@ -13,7 +13,7 @@ import { CreateCylinder } from '@babylonjs/core/Meshes/Builders/cylinderBuilder'
 import { CreatePlane } from '@babylonjs/core/Meshes/Builders/planeBuilder';
 import { CreateSphere } from '@babylonjs/core/Meshes/Builders/sphereBuilder';
 import type {Rink} from './render';import type {FighterState} from './state';
-export class Character {root:TransformNode;arms:TransformNode[]=[];elbows:TransformNode[]=[];legs:TransformNode[]=[];private knees:TransformNode[]=[];private skates:TransformNode[]=[];private blades:Mesh[]=[];private jerseyFold:Mesh;private gripWeight=0;
+export class Character {root:TransformNode;arms:TransformNode[]=[];elbows:TransformNode[]=[];legs:TransformNode[]=[];private knees:TransformNode[]=[];private skates:TransformNode[]=[];private blades:Mesh[]=[];private jerseyFold:Mesh;private gripWeight=0;private headPivot:TransformNode;
 private stance=standardStance;
 private kitMaterials!: { jersey: StandardMaterial; trim: StandardMaterial; helmet: StandardMaterial };
 private badgeTexture!: DynamicTexture;
@@ -74,13 +74,19 @@ const taper=(n:string,h:number,top:number,bottom:number,depth:number,p:Vector3,m
 this.jerseyFold=ell('gathered jersey',v(.24,.13,.17),v(.17,1.48,.16),jersey);
 this.jerseyFold.rotation.z=-.35;
 this.jerseyFold.setEnabled(false);
-taper('padded jersey',.55,.69,.51,.62,v(0,1.27,0),jersey);ell('chest pads',v(.73,.34,.43),v(0,1.49,0),jersey);taper('jersey hem',.08,.52,.56,.72,v(0,.99,0),white);ell('hockey pants',v(.57,.36,.43),v(0,.87,0),pants);ell('neck',v(.16,.22,.16),v(0,1.69,0),skin);ell('head',v(.255,.32,.26),v(0,1.84,.015),skin);ell('jaw',v(.20,.16,.22),v(0,1.75,.035),skin);ell('nose',v(.055,.085,.07),v(0,1.83,.15),skin);for(const side of [-1,1]){ell('eye',v(.043,.021,.016),v(side*.052,1.865,.133),white);ell('pupil',v(.016,.018,.012),v(side*.052,1.865,.144),hair);ell('ear',v(.055,.085,.06),v(side*.128,1.83,0),skin);box('chin strap',v(.025,.14,.025),v(side*.115,1.79,.07),dark)}
+taper('padded jersey',.55,.69,.51,.62,v(0,1.27,0),jersey);ell('chest pads',v(.73,.34,.43),v(0,1.49,0),jersey);taper('jersey hem',.08,.52,.56,.72,v(0,.99,0),white);ell('hockey pants',v(.57,.36,.43),v(0,.87,0),pants);ell('neck',v(.16,.22,.16),v(0,1.69,0),skin);const headStart=this.meshes.length;ell('head',v(.255,.32,.26),v(0,1.84,.015),skin);ell('jaw',v(.20,.16,.22),v(0,1.75,.035),skin);ell('nose',v(.055,.085,.07),v(0,1.83,.15),skin);for(const side of [-1,1]){ell('eye',v(.043,.021,.016),v(side*.052,1.865,.133),white);ell('pupil',v(.016,.018,.012),v(side*.052,1.865,.144),hair);ell('ear',v(.055,.085,.06),v(side*.128,1.83,0),skin);box('chin strap',v(.025,.14,.025),v(side*.115,1.79,.07),dark)}
 const helmet=CreateSphere('helmet shell',{diameter:1,segments:20,slice:.64},r.scene);helmet.scaling.set(.32,.30,.33);add(helmet,v(0,1.93,0),dark);box('helmet brow',v(.24,.045,.075),v(0,1.94,.13),dark);
+this.headPivot=new TransformNode(name+' head pivot',r.scene);
+this.headPivot.parent=this.root;
+this.headPivot.position.y=1.75;
+for(const piece of this.meshes.slice(headStart)){
+ piece.parent=this.headPivot;piece.position.y-=this.headPivot.position.y;
+}
 const tex=this.badgeTexture=new DynamicTexture(name+' crest and number',{width:128,height:128},r.scene,true);tex.hasAlpha=true;const numberMat=new StandardMaterial(name+' number mat',r.scene);numberMat.diffuseTexture=tex;numberMat.useAlphaFromDiffuseTexture=true;numberMat.specularColor=Color3.Black();for(const side of [-1,1]){const badge=CreatePlane('jersey number',{width:.36,height:.36},r.scene);badge.rotation.y=side===1?Math.PI:0;add(badge,v(0,1.32,side*.228),numberMat)}
 for (const side of [-1, 1]) {
  const leg = new TransformNode('hip', r.scene);
  leg.parent = this.root;
- leg.position.set(side * .20, .86, side * .11);
+ leg.position.set(side * .22, .86, -side * .17);
  this.legs.push(leg);
  taper('padded thigh', .43, .29, .24, .95, v(0, -.19, 0), pants, leg);
 
@@ -135,9 +141,11 @@ pose(f: FighterState, opponent: Character, motion: SkateMotion, dt: number) {
  const snapTell = f.signature === 'snap' ? tell : 0;
  const hammerTell = f.signature === 'hammer' ? tell : 0;
  const coldTell = f.signature === 'cold' ? tell : 0;
- const angle = facing + this.stance.blade - sweepLoad * .27 + hammerTell * .52 + f.tug * .07 - f.pulled * .14 + direction * (load * .19 - strike * (hook ? .30 : .16));
+ const angle = facing + this.stance.blade * (1 - strike*.54 - this.gripWeight*.30) - sweepLoad * .27 + hammerTell * .52 + f.tug * .07 - f.pulled * .14 + direction * (load * .19 - strike * (hook ? .30 : .16));
  const turn = angle - this.root.rotation.y;
  this.root.rotation.y += Math.atan2(Math.sin(turn), Math.cos(turn)) * blend;
+ const headTurn=facing-this.root.rotation.y;
+ this.headPivot.rotation.y=mix(this.headPivot.rotation.y,Math.atan2(Math.sin(headTurn),Math.cos(headTurn))*.78);
  this.gripWeight = mix(this.gripWeight, f.grab ? 1 : 0);
  const stagger = Math.max(0, (55 - f.balance) / 55);
  const counter = Math.sin(Math.PI * Math.min(1, f.counterPose / .28));
@@ -157,14 +165,14 @@ pose(f: FighterState, opponent: Character, motion: SkateMotion, dt: number) {
   const extension = active ? strike : 0;
   const windup = active ? load : 0;
   const reaching = i === 0 && f.grab && extension === 0;
-  arm.position.z = mix(arm.position.z, peeling * .23 + extension * (f.clinchPunch ? .11 : f.signature==='snap' ? .28 : hook ? .15 : .22) - windup * .06 - f.guardImpact * .13);
+  arm.position.z = mix(arm.position.z, -side*.045*(1-extension) + peeling * .23 + extension * (f.clinchPunch ? .11 : f.signature==='snap' ? .28 : hook ? .15 : .22) - windup * .06 - f.guardImpact * .13);
   const shoulderPitch = (i === 0 ? -snapTell*.46 : coldTell*.54 + hammerTell*.29) + (f.block ? -.95 : reaching ? -1.37 : i === 0 ? this.stance.lead : this.stance.rear) +
    -peeling * .42 + windup * (upper ? .50 : .31) - extension * (upper ? 1.09 : .68) - f.guardImpact * .18 + buckle * .22;
   const elbowPitch = (f.block ? -.75 : reaching ? .75 : -.62) +
    extension * (hook ? 1.15 : upper ? 1.27 : 1.88) - f.guardImpact * .30;
   arm.rotation.x = mix(arm.rotation.x, shoulderPitch);
   arm.rotation.y = mix(arm.rotation.y, -side * (.27 + extension * (f.signature==='hammer' ? 1.24 : hook ? 1.02 : .19) - windup * .45));
-  arm.rotation.z = mix(arm.rotation.z, side * (.11 + (i===1 ? hammerTell*.64 : 0) + extension * (hook ? .29 : .04)));
+  arm.rotation.z = mix(arm.rotation.z, side * (.23 - extension*.08 + (i===1 ? hammerTell*.64 : 0) + extension * (hook ? .29 : .04)));
   this.elbows[i].rotation.x = mix(this.elbows[i].rotation.x, elbowPitch);
 
   const push = Math.max(0, Math.sin(motion.phase + i * Math.PI)) * motion.push;
@@ -174,7 +182,9 @@ pose(f: FighterState, opponent: Character, motion: SkateMotion, dt: number) {
   const lateral = motion.vx * Math.cos(facing) - motion.vz * Math.sin(facing);
   leg.rotation.x = mix(leg.rotation.x, .30 + push * .27 * Math.sign(forward) + flex + side * .06);
   leg.rotation.z = mix(leg.rotation.z, side * (this.stance.width + push * .27 + motion.brake * .12 + buckle * .18) - lateral * .08);
-  leg.rotation.y = mix(leg.rotation.y, side * (.15 + push * .38) + Math.sign(lateral) * motion.brake * .55);
+  const kneeTurn=(i===0 ? -.22 : .36) + push*side*.30;
+  leg.rotation.y = mix(leg.rotation.y, kneeTurn + Math.sign(lateral) * motion.brake * .55);
+  skate.rotation.y = mix(skate.rotation.y, (i===0 ? -.13 : .18)*(1-glide*.60));
   knee.rotation.x = mix(knee.rotation.x, -.59 - flex + push * .26);
   skate.rotation.x = -(this.root.rotation.x + leg.rotation.x + knee.rotation.x) + push * .15;
   skate.rotation.z = -(this.root.rotation.z + leg.rotation.z) + side * (push * .15 + motion.brake * .23);

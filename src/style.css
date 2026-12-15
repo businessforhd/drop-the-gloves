@@ -45,3 +45,12 @@ body.paused #drillPanel{display:none}
 #rivalList span{grid-row:1 / 3;grid-column:2;font-size:10px;color:#f0c36a}
 #rivalList button:disabled span{color:#bcc4cf}
 @media(max-height:430px){.menu-card{gap:5px}.menu-actions{gap:4px}.menu-actions button{padding-block:7px}}
+#rematchGoal{position:absolute;z-index:1;top:max(10px,env(safe-area-inset-top));left:50%;transform:translateX(-50%);max-width:38vw;margin-top:62px;padding:4px 7px;border-radius:5px;background:#0c1728ed;color:#f6cd7d;font-size:10px;text-align:center;pointer-events:none}
+#rematchResult{margin:0;color:#f0c36a;font-size:12px}
+#retryRematch{border-color:#f0c36a;color:#f0c36a}
+#rivalList .rival-best{color:#f0c36a}
+#rivalList span{grid-row:1 / 4}
+#rivalMenu{align-items:safe center}
+@media(max-width:530px){#rematchGoal{top:85px;margin-top:0;max-width:65vw}body.in-fight:has(#rematchGoal:not([hidden])) #signatureTell{top:120px}}
+body.in-fight:has(#rematchGoal:not([hidden])) #signatureTell{top:max(109px,25%)}
+@media(max-width:530px){body.in-fight:has(#rematchGoal:not([hidden])) #signatureTell{top:120px}}
