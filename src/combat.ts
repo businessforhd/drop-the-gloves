@@ -7,29 +7,78 @@ export const punches = {
   upper: { damage: 19, cost: 22, duration: .7,  contact: .46, reach: 1.23 },
 };
 
+const clinchPunches = {
+  jab:   { damage: 6,  cost: 7,  duration: .25, contact: .43, reach: 1.28 },
+  right: { damage: 11, cost: 12, duration: .42, contact: .49, reach: 1.27 },
+  upper: { damage: 15, cost: 17, duration: .49, contact: .47, reach: 1.24 },
+};
+
 const signatureStats = {
   snap: { damage: 8, cost: 9, duration: .57, contact: .60, reach: 1.44 },
   hammer: { damage: 21, cost: 23, duration: 1.08, contact: .65, reach: 1.32 },
   cold: { damage: 20, cost: 19, duration: .79, contact: .70, reach: 1.30 },
 };
 
+function resolveStrike(punch: Punch, signature: SignatureStrike | null, clinched: boolean) {
+  if (signature) return signatureStats[signature];
+  if (clinched) return clinchPunches[punch === 'left' ? 'right' : punch];
+  return punches[punch];
+}
+
 export function strikeStats(fighter: FighterState) {
-  const stats = fighter.signature ? signatureStats[fighter.signature] : punches[fighter.punch];
+  const stats = resolveStrike(fighter.punch, fighter.signature, fighter.clinchPunch);
   return fighter.windupScale === 1 ? stats : { ...stats, duration: stats.duration * fighter.windupScale };
 }
 
-export function attack(fighter: FighterState, punch: Punch, signature: SignatureStrike | null = null) {
+export function attack(fighter: FighterState, punch: Punch, signature: SignatureStrike | null = null, linked = false) {
   if (fighter.grab && punch === 'left') punch = 'right';
-  const { cost, duration } = signature ? signatureStats[signature] : punches[punch];
-  if (fighter.counterPose > 0 || fighter.cooldown > 0 || fighter.stamina < cost || fighter.down || fighter.block || fighter.dodge) return;
+  const { cost, duration } = resolveStrike(punch, signature, fighter.grab);
+  if (fighter.counterPose > 0 || !linked && fighter.cooldown > 0 || fighter.stamina < cost ||
+    fighter.down || fighter.block || fighter.dodge) return false;
+
+  fighter.linkedFrom = linked ? fighter.punchArm : null;
   fighter.punch = punch;
   fighter.signature = signature;
   fighter.clinchPunch = fighter.grab;
   fighter.punchArm = fighter.grab || (punch !== 'left' && punch !== 'jab') ? 1 : 0;
   fighter.stamina -= cost;
   fighter.attack = duration * fighter.windupScale;
-  fighter.cooldown = fighter.attack + (signature === 'hammer' ? .38 : .18);
-  fighter.hit = false;
+  fighter.cooldown = fighter.attack + (signature === 'hammer' ? .38 : fighter.clinchPunch ? .09 : .14);
+  fighter.hit = fighter.connected = false;
+  fighter.contactTime = 0;
+  return true;
+}
+
+export class PunchBuffer {
+  private next: Punch | null = null;
+  private remaining = 0;
+
+  reset() {
+    this.next = null;
+    this.remaining = 0;
+  }
+
+  step(fighter: FighterState, input: Punch | null, cancel: boolean, dt: number) {
+    if (cancel || fighter.down || fighter.dodge || fighter.block) {
+      this.reset();
+      return;
+    }
+    this.remaining -= dt;
+    if (input) {
+      this.next = input;
+      this.remaining = .56;
+    }
+    if (!this.next || this.remaining <= 0) {
+      this.reset();
+      return;
+    }
+    const next = fighter.grab && this.next === 'left' ? 'right' : this.next;
+    const distinct = next !== fighter.punch;
+    const recovery = fighter.clinchPunch ? .16 : .13;
+    const linked = !fighter.signature && fighter.connected && distinct &&
+      fighter.attack > 0 && fighter.attack <= recovery && fighter.contactTime <= .025;
+    if (attack(fighter, next, null, linked)) this.reset();
+  }
 }
 
 function advance(fighter: FighterState, distance: number, dt: number) {
@@ -55,7 +104,8 @@ function advance(fighter: FighterState, distance: number, dt: number) {
 
 function hit(attacker: FighterState, defender: FighterState): false | "blocked" | "clean" {
   if (defender.dodge) return false;
-  attacker.contactTime = .12;
+  attacker.contactTime = attacker.clinchPunch ? .085 : .12;
+  attacker.connected = true;
   const { damage } = strikeStats(attacker);
   const guarded = defender.block && defender.stamina >= 5;
   attacker.guardedContact = guarded;

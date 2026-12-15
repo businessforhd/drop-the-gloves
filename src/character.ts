@@ -130,9 +130,13 @@ pose(f: FighterState, opponent: Character, motion: SkateMotion, dt: number) {
  const naturalStrike = f.attack > 0 ? ease((progress - contact + .24) / .24) * (1 - ease((progress - contact) / .43)) : 0;
  const strike = Math.max(naturalStrike, Math.min(1, f.contactTime / .075));
  const sweepLoad = ease((sweepWindupDuration * f.windupScale - f.sweepWindup) / .33) * Number(f.sweepWindup > 0);
+ const link = f.linkedFrom !== null && f.attack > 0 ? 1-ease(progress / .39) : 0;
  const load = f.attack > 0 ? ease(progress / .13) * (1 - ease((progress - .13) / (contact - .15))) : 0;
  const strikingArm = f.punchArm;
  const direction = strikingArm === 0 ? -1 : 1;
+ const previousSide = f.linkedFrom === 0 ? -1 : 1;
+ const upperLoad = f.punch === 'upper' ? load : 0;
+ const weight = direction*(strike*.21-load*.15)-previousSide*link*.16;
  const hook = f.punch === 'left' || f.punch === 'right';
  const upper = f.punch === 'upper';
 
@@ -141,7 +145,7 @@ pose(f: FighterState, opponent: Character, motion: SkateMotion, dt: number) {
  const snapTell = f.signature === 'snap' ? tell : 0;
  const hammerTell = f.signature === 'hammer' ? tell : 0;
  const coldTell = f.signature === 'cold' ? tell : 0;
- const angle = facing + this.stance.blade * (1 - strike*.54 - this.gripWeight*.30) - sweepLoad * .27 + hammerTell * .52 + f.tug * .07 - f.pulled * .14 + direction * (load * .19 - strike * (hook ? .30 : .16));
+ const angle = facing + this.stance.blade * (1 - strike*.54 - this.gripWeight*.30) - sweepLoad * .27 + hammerTell * .52 + f.tug * .07 - f.pulled * .14 + direction * (load * .23 - strike * (hook ? .36 : .18)) - previousSide*link*.21;
  const turn = angle - this.root.rotation.y;
  this.root.rotation.y += Math.atan2(Math.sin(turn), Math.cos(turn)) * blend;
  const headTurn=facing-this.root.rotation.y;
@@ -156,20 +160,21 @@ pose(f: FighterState, opponent: Character, motion: SkateMotion, dt: number) {
  const slip = f.offBalance;
  const buckle = f.impact * (.25 + stagger * .75);
  const previousPitch = this.root.rotation.x;
- const pitch = this.stance.lean + sweepLoad*.27 + coldTell*.29 - hammerTell*.10 - snapTell*.07 + (f.signature==='hammer' ? load*-.20+strike*.17 : 0) - yanking * .19 + slip * .17 + f.tug * .10 + f.pulled * .10 + glide * .09 + motion.brake * .06 + load * (upper ? .13 : .04) + strike * (upper ? -.09 : .055) - f.impact * .45 - stagger * .06;
+ const pitch = this.stance.lean + sweepLoad*.27 + coldTell*.29 - hammerTell*.10 - snapTell*.07 + (f.signature==='hammer' ? load*-.20+strike*.17 : 0) - yanking * .19 + slip * .17 + f.tug * .10 + f.pulled * .10 + glide * .09 + motion.brake * .06 + load * (upper ? .13 : .04) + strike * (upper ? -.14 : .068) + upperLoad*.12 - link*.035 - f.impact * .45 - stagger * .06;
  this.root.rotation.x = mix(this.root.rotation.x, pitch);
  this.pitchSpeed = Math.max(-3, Math.min(3, (this.root.rotation.x - previousPitch) / dt));
- this.root.rotation.z = mix(this.root.rotation.z, motion.vz * .06 + slip * Math.sign(motion.vz||1) * .35 + f.recoil * (f.impact * .25 + stagger * .07));
+ this.root.rotation.z = mix(this.root.rotation.z, motion.vz * .06 + weight*.36 + slip * Math.sign(motion.vz||1) * .35 + f.recoil * (f.impact * .25 + stagger * .07));
 
  for (const [i, arm] of this.arms.entries()) {
   const side = i === 0 ? -1 : 1;
   const active = i === strikingArm;
   const extension = active ? strike : 0;
   const windup = active ? load : 0;
+  const returning = i === f.linkedFrom ? link : 0;
   const reaching = i === 0 && f.grab && extension === 0;
-  arm.position.z = mix(arm.position.z, -side*.045*(1-extension) + peeling * .23 + extension * (f.clinchPunch ? .11 : f.signature==='snap' ? .28 : hook ? .15 : .22) - windup * .06 - f.guardImpact * .13);
+  arm.position.z = mix(arm.position.z, -side*.045*(1-extension) + peeling * .23 + returning*.072 + extension * (f.clinchPunch ? .11 : f.signature==='snap' ? .28 : hook ? .15 : .22) - windup * .06 - f.guardImpact * .13);
   const shoulderPitch = (i === 0 ? -snapTell*.46 : coldTell*.54 + hammerTell*.29) + (f.block ? -.95 : reaching ? -1.37 : i === 0 ? this.stance.lead : this.stance.rear) +
-   -peeling * .42 + windup * (upper ? .50 : .31) - extension * (upper ? 1.09 : .68) - f.guardImpact * .18 + buckle * .22;
+   -peeling * .42 - returning*.18 + windup * (upper ? .50 : .31) - extension * (upper ? 1.09 : .68) - f.guardImpact * .18 + buckle * .22;
   const elbowPitch = (f.block ? -.75 : reaching ? .75 : -.62) +
    extension * (hook ? 1.15 : upper ? 1.27 : 1.88) - f.guardImpact * .30;
   arm.rotation.x = mix(arm.rotation.x, shoulderPitch);
@@ -178,11 +183,11 @@ pose(f: FighterState, opponent: Character, motion: SkateMotion, dt: number) {
   this.elbows[i].rotation.x = mix(this.elbows[i].rotation.x, elbowPitch);
 
   const push = Math.max(0, Math.sin(motion.phase + i * Math.PI)) * motion.push;
-  const flex = this.stance.crouch + sweepLoad*.15 + coldTell*.20 + (f.signature==='cold' ? load*.11 : 0) + slip * (i === 0 ? .34 : .10) + (f.dodge ? .17 : 0) + motion.brake * .18 + buckle * .25;
+  const flex = this.stance.crouch + Math.max(0,side*weight)*.36 + upperLoad*.17 + sweepLoad*.15 + coldTell*.20 + (f.signature==='cold' ? load*.11 : 0) + slip * (i === 0 ? .34 : .10) + (f.dodge ? .17 : 0) + motion.brake * .18 + buckle * .25;
   const leg = this.legs[i], knee = this.knees[i], skate = this.skates[i];
   const forward = motion.vx * Math.sin(facing) + motion.vz * Math.cos(facing);
   const lateral = motion.vx * Math.cos(facing) - motion.vz * Math.sin(facing);
-  leg.rotation.x = mix(leg.rotation.x, .30 + push * .27 * Math.sign(forward) + flex + side * .06);
+  leg.rotation.x = mix(leg.rotation.x, .30 + side*weight*.18 + push * .27 * Math.sign(forward) + flex + side * .06);
   leg.rotation.z = mix(leg.rotation.z, side * (this.stance.width + push * .27 + motion.brake * .12 + buckle * .18) - lateral * .08);
   const kneeTurn=(i===0 ? -.22 : .36) + push*side*.30;
   leg.rotation.y = mix(leg.rotation.y, kneeTurn + Math.sign(lateral) * motion.brake * .55);

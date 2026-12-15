@@ -12,7 +12,7 @@ import './style.css';import { Color3 } from '@babylonjs/core/Maths/math.color';
 import { Vector3 } from '@babylonjs/core/Maths/math.vector';
 import { CreateSphere } from '@babylonjs/core/Meshes/Builders/sphereBuilder';
 import { CreateBox } from '@babylonjs/core/Meshes/Builders/boxBuilder';
-import {createRink} from './render';import {Character} from './character';import {setupPhysics,droppedGlove} from './physics';import {Match} from './state';import {Input} from './input';import {AI} from './ai';import {attack,tickCombat,updateGrip,clinchCounter,advanceSweep,startSweep} from './combat';import {hud,menu} from './ui';
+import {createRink} from './render';import {Character} from './character';import {setupPhysics,droppedGlove} from './physics';import {Match} from './state';import {Input} from './input';import {AI} from './ai';import {PunchBuffer,tickCombat,updateGrip,clinchCounter,advanceSweep,startSweep} from './combat';import {hud,menu} from './ui';
 async function main(){const r=createRink(document.querySelector('canvas')!);await setupPhysics(r.scene,r.ice);const a=new Character(r,'Harbor',new Color3(.08,.3,.7),-.60),b=new Character(r,'Iron',new Color3(.7,.08,.1),.60);const spray=new IceSpray(r), ringside=new RingsideCamera(r.camera);
 let playerBrake=0,enemyBrake=0;
 for(const side of [-1,1]){
@@ -112,16 +112,16 @@ const showSessionSummary=(finished:AdvancedSession)=>{
  replayButton.textContent='RUN AGAIN';
  replayButton.focus();
 };
-const m=new Match(),input=new Input(),ai=new AI();const playerSkates=new SkateMotion(),enemySkates=new SkateMotion();let finish=0,dodgeTime=0,dodgeReady=true,knockoutStarted=false;let paused=false,blockReady=true;const blockButton=document.getElementById("block")!;
+const m=new Match(),input=new Input(),ai=new AI(),punchBuffer=new PunchBuffer();const playerSkates=new SkateMotion(),enemySkates=new SkateMotion();let finish=0,dodgeTime=0,dodgeReady=true,knockoutStarted=false;let paused=false,blockReady=true;const blockButton=document.getElementById("block")!;
 const pullButton=document.getElementById("pull")!;
-pullButton.onpointerdown=event=>{event.preventDefault();input.counter=true;};const pauseMenu=document.getElementById("pauseMenu")!;const setPaused=(value:boolean)=>{paused=value;r.scene.physicsEnabled=!value;pauseMenu.hidden=!value;document.body.classList.toggle("paused",value);input.x=input.y=0;input.grab=input.block=input.counter=false;blockReady=true;pullButton.hidden=true;blockButton.textContent="BLOCK";input.pending=null};const resetBout=(training:boolean)=>{
+pullButton.onpointerdown=event=>{event.preventDefault();input.counter=true;};const pauseMenu=document.getElementById("pauseMenu")!;const setPaused=(value:boolean)=>{paused=value;r.scene.physicsEnabled=!value;pauseMenu.hidden=!value;document.body.classList.toggle("paused",value);input.x=input.y=0;input.grab=input.block=input.counter=false;blockReady=true;pullButton.hidden=true;blockButton.textContent="BLOCK";input.pending=null;punchBuffer.reset();};const resetBout=(training:boolean)=>{
  m.reset(training);
  m.opponent=activeOpponent.name;
  playerSkates.reset();enemySkates.reset();spray.reset();ringside.reset();playerBrake=enemyBrake=0;
  finish=dodgeTime=0;dodgeReady=Math.abs(input.y)<=.75;knockoutStarted=false;
  a.resetMotion();b.resetMotion();ai.reset();
  a.root.position.set(-.60,0,0);b.root.position.set(.60,0,0);
- input.pending=null;input.counter=false;
+ input.pending=null;input.counter=false;punchBuffer.reset();
 };
 const startAttempt=()=>{
  resetBout(true);
@@ -208,7 +208,7 @@ updateGrip(p,e,input.grab,initialGap);
 const counterPressed=input.counter||blockEdge&&clinched;
 const playerCounter=input.counter&&p.grab?'pull':e.grab?'break':'pull';
 input.counter=false;
-if(input.pending&&!counterPressed&&!drill){attack(p,input.pending);}
+punchBuffer.step(p,input.pending,counterPressed||input.block||!!drill,dt);
 input.pending=null;
 const steer=p.attack?.35:p.grab||e.grab?.68:p.block?.55:1;
 playerSkates.step(a.root.position,input.x*steer,-input.y*steer,dt,-2.5,b.root.position.x-.90,1.65);

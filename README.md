@@ -12,6 +12,10 @@ Use Node.js 22, then run `npm ci` and `npm run dev`. To test the production buil
 
 Hold G or the Grab button near your opponent to clinch. Skate while holding to tug them across the ice. Punch inputs use the free hand until you let go. Tap Block when it reads Break to peel off an opponent's grip. Tap Pull or press Space while holding a jersey to yank the opponent off balance. Pulls work best when the other fighter is moving, punching, or already low on balance. A clinch takedown ends the bout.
 
+## Punch combinations
+
+Queue one follow-up while your current punch is moving. When a punch connects, a different punch can start during recovery. Try J, I, U for jab, right hook, and uppercut. Hold G or Grab to throw the same combination with quicker, shorter strikes from the free hand.
+
 ## Career rematches
 
 Open Career Rivals to replay any opponent you've defeated. Rematches use the rival's original style and difficulty and do not advance the career. After winning the championship, the Career button opens the full roster. Each rival has a challenge based on their signature move. The roster shows your best objective progress or fastest successful clear.
