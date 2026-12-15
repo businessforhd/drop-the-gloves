@@ -1,4 +1,4 @@
-import { attack } from './combat';
+import { attack, updateGrip } from './combat';
 import { FighterState } from './state';
 
 export class AI {
@@ -10,8 +10,14 @@ export class AI {
     this.timer = .24 - level * .035 + Math.random() * (.58 - level * .09);
     f.block = false;
     f.dodge = false;
-    f.grab = false;
+    if (training || f.down || distance >= 1.44) f.grab = false;
     if (training || f.down || f.attack > 0 || distance >= 1.8) return;
+
+    if (f.grab && f.stamina > 25 && f.gripPhase < 2.1) {
+      attack(f, Math.random() < .65 ? 'right' : 'upper');
+      return;
+    }
+    f.grab = false;
 
     const choice = Math.random();
     if (player.attack > 0 && choice < .28 + level * .12) {
@@ -24,8 +30,8 @@ export class AI {
       f.block = player.attack > 0;
       return;
     }
-    if (player.block && distance < 1.5 && choice < .48) {
-      f.grab = true;
+    if ((player.block && choice < .48) || choice > .87 && choice < .97) {
+      updateGrip(f, player, true, distance);
       return;
     }
     if (choice < .68 + level * .07) {

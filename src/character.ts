@@ -12,7 +12,16 @@ import { CreateCylinder } from '@babylonjs/core/Meshes/Builders/cylinderBuilder'
 import { CreatePlane } from '@babylonjs/core/Meshes/Builders/planeBuilder';
 import { CreateSphere } from '@babylonjs/core/Meshes/Builders/sphereBuilder';
 import type {Rink} from './render';import type {FighterState} from './state';
-export class Character {root:TransformNode;arms:TransformNode[]=[];elbows:TransformNode[]=[];legs:TransformNode[]=[];private knees:TransformNode[]=[];private skates:TransformNode[]=[];private blades:Mesh[]=[];private rag:ReturnType<typeof hockeyRagdoll>|null=null;knockout(direction:Vector3, momentum=Vector3.Zero()){
+export class Character {root:TransformNode;arms:TransformNode[]=[];elbows:TransformNode[]=[];legs:TransformNode[]=[];private knees:TransformNode[]=[];private skates:TransformNode[]=[];private blades:Mesh[]=[];private jerseyFold:Mesh;private gripWeight=0;
+updateJersey(tension:number){
+ this.jerseyFold.setEnabled(tension>0);
+ this.jerseyFold.position.z=.16+tension*.065;
+ this.jerseyFold.scaling.z=.17+tension*.12;
+}
+private jerseyGripPoint(){
+ this.root.computeWorldMatrix(true);
+ return Vector3.TransformCoordinates(new Vector3(.17,1.48,this.jerseyFold.position.z+.08),this.root.getWorldMatrix());
+}private rag:ReturnType<typeof hockeyRagdoll>|null=null;knockout(direction:Vector3, momentum=Vector3.Zero()){
  if(this.rag)return;
  const pitchAxis=new Vector3(Math.cos(this.root.rotation.y),0,-Math.sin(this.root.rotation.y));
  const tumble=Vector3.Cross(Vector3.Up(),direction).scale(-1.5).add(pitchAxis.scale(this.pitchSpeed));
@@ -25,6 +34,9 @@ const v=(x:number,y:number,z:number)=>new Vector3(x,y,z);
 const ell=(n:string,s:Vector3,p:Vector3,m:typeof jersey,parent:TransformNode=this.root)=>{const b=CreateSphere(n,{segments:16,diameter:1},r.scene);b.scaling.copyFrom(s);return add(b,p,m,parent)};
 const box=(n:string,s:Vector3,p:Vector3,m:typeof jersey,parent:TransformNode=this.root)=>add(CreateBox(n,{width:s.x,height:s.y,depth:s.z},r.scene),p,m,parent);
 const taper=(n:string,h:number,top:number,bottom:number,depth:number,p:Vector3,m:typeof jersey,parent:TransformNode=this.root)=>{const b=CreateCylinder(n,{height:h,diameterTop:top,diameterBottom:bottom,tessellation:16},r.scene);b.scaling.z=depth;return add(b,p,m,parent)};
+this.jerseyFold=ell('gathered jersey',v(.24,.13,.17),v(.17,1.48,.16),jersey);
+this.jerseyFold.rotation.z=-.35;
+this.jerseyFold.setEnabled(false);
 taper('padded jersey',.55,.69,.51,.62,v(0,1.27,0),jersey);ell('chest pads',v(.73,.34,.43),v(0,1.49,0),jersey);taper('jersey hem',.08,.52,.56,.72,v(0,.99,0),white);ell('hockey pants',v(.57,.36,.43),v(0,.87,0),pants);ell('neck',v(.16,.22,.16),v(0,1.69,0),skin);ell('head',v(.255,.32,.26),v(0,1.84,.015),skin);ell('jaw',v(.20,.16,.22),v(0,1.75,.035),skin);ell('nose',v(.055,.085,.07),v(0,1.83,.15),skin);for(const side of [-1,1]){ell('eye',v(.043,.021,.016),v(side*.052,1.865,.133),white);ell('pupil',v(.016,.018,.012),v(side*.052,1.865,.144),hair);ell('ear',v(.055,.085,.06),v(side*.128,1.83,0),skin);box('chin strap',v(.025,.14,.025),v(side*.115,1.79,.07),dark)}
 const helmet=CreateSphere('helmet shell',{diameter:1,segments:20,slice:.64},r.scene);helmet.scaling.set(.32,.30,.33);add(helmet,v(0,1.93,0),dark);box('helmet brow',v(.24,.045,.075),v(0,1.94,.13),dark);
 const tex=new DynamicTexture(name+' number',{width:128,height:128},r.scene,true);tex.hasAlpha=true;tex.drawText(name==='Harbor'?'27':'44',null,94,'bold 88px Arial','white','transparent',true);const numberMat=new StandardMaterial(name+' number mat',r.scene);numberMat.diffuseTexture=tex;numberMat.useAlphaFromDiffuseTexture=true;numberMat.specularColor=Color3.Black();for(const side of [-1,1]){const badge=CreatePlane('jersey number',{width:.26,height:.26},r.scene);badge.rotation.y=side===1?Math.PI:0;add(badge,v(0,1.32,side*.224),numberMat)}
@@ -58,11 +70,12 @@ for (const side of [-1, 1]) {
   box('skate lace', v(.106, .015, .022), v(0, .09 - lace * .016, .087 + lace * .035), white, skate);
  }
 const arm=new TransformNode('shoulder',r.scene);arm.parent=this.root;arm.position.set(side*.36,1.49,0);this.arms.push(arm);ell('shoulder pad',v(.31,.29,.34),v(0,-.035,0),jersey,arm);taper('upper sleeve',.29,.24,.21,1,v(0,-.19,0),jersey,arm);ell('elbow pad',v(.22,.23,.24),v(0,-.33,.03),jersey,arm);const elbowStart=this.meshes.length;const sleeve=taper('forearm sleeve',.29,.19,.23,1,v(0,-.33,.17),jersey,arm);sleeve.rotation.x=Math.PI/2;box('sleeve stripe',v(.19,.19,.045),v(0,-.33,.27),white,arm);ell('closed fist',v(.16,.18,.19),v(0,-.33,.36),skin,arm);ell('thumb',v(.075,.10,.12),v(-side*.06,-.29,.36),skin,arm);const elbow=new TransformNode('elbow joint',r.scene);elbow.parent=arm;elbow.position.set(0,-.33,.03);for(const mesh of this.meshes.slice(elbowStart)){mesh.parent=elbow;mesh.position.subtractInPlace(elbow.position)}this.elbows.push(elbow)}
-}resetMotion(){this.rag?.dispose();this.rag=null;this.pitchSpeed=0;this.root.rotation.set(0,0,0);this.root.position.y=0}
-pose(f: FighterState, target: Vector3, motion: SkateMotion, dt: number) {
+}resetMotion(){this.rag?.dispose();this.rag=null;this.gripWeight=0;this.updateJersey(0);this.pitchSpeed=0;this.root.rotation.set(0,0,0);this.root.position.y=0}
+pose(f: FighterState, opponent: Character, motion: SkateMotion, dt: number) {
  if (this.rag || dt <= 0) return;
  const blend = 1 - Math.exp(-dt * 23);
  const mix = (from: number, to: number) => from + (to - from) * blend;
+ const target = opponent.root.position;
  const speed = Math.hypot(motion.vx, motion.vz);
  const glide = Math.min(1, speed / 1.3);
  const { duration, contact } = punches[f.punch];
@@ -74,19 +87,20 @@ pose(f: FighterState, target: Vector3, motion: SkateMotion, dt: number) {
  const naturalStrike = f.attack > 0 ? ease((progress - contact + .24) / .24) * (1 - ease((progress - contact) / .43)) : 0;
  const strike = Math.max(naturalStrike, Math.min(1, f.contactTime / .075));
  const load = f.attack > 0 ? ease(progress / .13) * (1 - ease((progress - .13) / (contact - .15))) : 0;
- const strikingArm = f.punch === 'left' || f.punch === 'jab' ? 0 : 1;
+ const strikingArm = f.punchArm;
  const direction = strikingArm === 0 ? -1 : 1;
  const hook = f.punch === 'left' || f.punch === 'right';
  const upper = f.punch === 'upper';
 
  const facing = Math.atan2(target.x - this.root.position.x, target.z - this.root.position.z);
- const angle = facing - .16 + direction * (load * .19 - strike * (hook ? .30 : .16));
+ const angle = facing - .16 + f.tug * .07 - f.pulled * .14 + direction * (load * .19 - strike * (hook ? .30 : .16));
  const turn = angle - this.root.rotation.y;
  this.root.rotation.y += Math.atan2(Math.sin(turn), Math.cos(turn)) * blend;
+ this.gripWeight = mix(this.gripWeight, f.grab ? 1 : 0);
  const stagger = Math.max(0, (55 - f.balance) / 55);
  const buckle = f.impact * (.25 + stagger * .75);
  const previousPitch = this.root.rotation.x;
- const pitch = .11 + glide * .09 + motion.brake * .06 + load * (upper ? .13 : .04) + strike * (upper ? -.09 : .055) - f.impact * .45 - stagger * .06;
+ const pitch = .11 + f.tug * .10 + f.pulled * .10 + glide * .09 + motion.brake * .06 + load * (upper ? .13 : .04) + strike * (upper ? -.09 : .055) - f.impact * .45 - stagger * .06;
  this.root.rotation.x = mix(this.root.rotation.x, pitch);
  this.pitchSpeed = Math.max(-3, Math.min(3, (this.root.rotation.x - previousPitch) / dt));
  this.root.rotation.z = mix(this.root.rotation.z, motion.vz * .06 + f.recoil * (f.impact * .25 + stagger * .07));
@@ -97,7 +111,7 @@ pose(f: FighterState, target: Vector3, motion: SkateMotion, dt: number) {
   const extension = active ? strike : 0;
   const windup = active ? load : 0;
   const reaching = i === 0 && f.grab && extension === 0;
-  arm.position.z = mix(arm.position.z, extension * (hook ? .15 : .22) - windup * .06 - f.guardImpact * .13);
+  arm.position.z = mix(arm.position.z, extension * (f.clinchPunch ? .11 : hook ? .15 : .22) - windup * .06 - f.guardImpact * .13);
   const shoulderPitch = (f.block ? -.95 : reaching ? -1.37 : i === 0 ? -.85 : -.74) +
    windup * (upper ? .50 : .31) - extension * (upper ? 1.09 : .68) - f.guardImpact * .18 + buckle * .22;
   const elbowPitch = (f.block ? -.75 : reaching ? .75 : -.62) +
@@ -127,6 +141,10 @@ pose(f: FighterState, target: Vector3, motion: SkateMotion, dt: number) {
   return blade.getBoundingInfo().boundingBox.minimumWorld.y;
  }));
  this.root.position.y += .006 - lowest;
+
+ if (this.gripWeight > .025 && !(strikingArm === 0 && f.attack > 0)) {
+  this.placeFist(0, opponent.jerseyGripPoint(), this.gripWeight);
+ }
 
  if (f.contactTime > 0) {
   const toward = new Vector3(Math.sin(facing), 0, Math.cos(facing));

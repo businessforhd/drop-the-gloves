@@ -8,9 +8,12 @@ export const punches = {
 };
 
 export function attack(fighter: FighterState, punch: Punch) {
+  if (fighter.grab && punch === 'left') punch = 'right';
   const { cost, duration } = punches[punch];
   if (fighter.cooldown > 0 || fighter.stamina < cost || fighter.down || fighter.block || fighter.dodge) return;
   fighter.punch = punch;
+  fighter.clinchPunch = fighter.grab;
+  fighter.punchArm = fighter.grab || (punch !== 'left' && punch !== 'jab') ? 1 : 0;
   fighter.stamina -= cost;
   fighter.attack = duration;
   fighter.cooldown = duration + .18;
@@ -22,7 +25,6 @@ function advance(fighter: FighterState, distance: number, dt: number) {
   fighter.impact = Math.max(0, fighter.impact - dt * 2.8);
   fighter.guardImpact = Math.max(0, fighter.guardImpact - dt * 5.8);
   fighter.cooldown = Math.max(0, fighter.cooldown - dt);
-  fighter.grab &&= distance < 1.65 && fighter.stamina > 1 && !fighter.block;
   const staminaRate = fighter.grab ? -12 : fighter.block ? 5 : fighter.attack > 0 ? 4 : 14;
   fighter.stamina = Math.min(100, Math.max(0, fighter.stamina + dt * staminaRate));
   fighter.balance = Math.min(100, fighter.balance + dt * 7);
@@ -53,14 +55,37 @@ function hit(attacker: FighterState, defender: FighterState) {
   return guarded ? 'blocked' : 'clean';
 }
 
+export function updateGrip(holder: FighterState, target: FighterState, intent: boolean, distance: number) {
+  const handAvailable = holder.attack <= 0 || holder.punchArm === 1;
+  holder.grab = intent && handAvailable && !holder.down && !target.down &&
+    !holder.dodge && !target.dodge && !holder.block &&
+    holder.stamina > (holder.grab ? 3 : 12) && distance < (holder.grab ? 1.44 : 1.24);
+}
+
+function tension(fighter: FighterState, dt: number) {
+  fighter.gripPhase = fighter.grab ? fighter.gripPhase + dt : 0;
+  const cycle = Math.max(0, Math.sin(fighter.gripPhase * 8));
+  fighter.tug = fighter.grab ? .32 + cycle * cycle * .68 : 0;
+}
+
 export function tickCombat(player: FighterState, enemy: FighterState, dt: number, distance: number) {
   const playerContact = advance(player, distance, dt);
   const enemyContact = advance(enemy, distance, dt);
   const playerLanded = playerContact && hit(player, enemy);
   const enemyLanded = enemyContact && hit(enemy, player);
-  if (player.grab && !enemy.dodge) enemy.balance = Math.max(0, enemy.balance - 19 * dt);
-  if (enemy.grab && !player.dodge) player.balance = Math.max(0, player.balance - 19 * dt);
+  updateGrip(player, enemy, player.grab, distance);
+  updateGrip(enemy, player, enemy.grab, distance);
+  tension(player, dt);
+  tension(enemy, dt);
+  player.pulled = enemy.tug;
+  enemy.pulled = player.tug;
+  player.balance = Math.max(0, player.balance - player.pulled * 22 * dt);
+  enemy.balance = Math.max(0, enemy.balance - enemy.pulled * 22 * dt);
   player.down = player.health <= 0 || player.balance <= 0;
   enemy.down = enemy.health <= 0 || enemy.balance <= 0;
+  if (player.down || enemy.down) {
+    player.grab = enemy.grab = false;
+    player.tug = enemy.tug = player.pulled = enemy.pulled = 0;
+  }
   return { playerLanded, enemyLanded };
 }

@@ -10,6 +10,8 @@ Use Node.js 22, then run `npm ci` and `npm run dev`. To test the production buil
 - **Touch** — Use the stick to skate. Tap punch for a jab, swipe left or right for hooks, and swipe up for an uppercut.
 - **Audio** — Turn sound on from the main menu. The game synthesizes the bell and impact sounds in the browser.
 
+Hold G or the Grab button near your opponent to clinch. Skate while holding to tug them across the ice. Punch inputs use the free hand until you let go.
+
 ## Video references
 
 The NHL clips show the glove-drop and post-bout presentation. The game uses original procedural characters, poses and audio.
