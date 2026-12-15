@@ -10,7 +10,7 @@ export const punches = {
 export function attack(fighter: FighterState, punch: Punch) {
   if (fighter.grab && punch === 'left') punch = 'right';
   const { cost, duration } = punches[punch];
-  if (fighter.cooldown > 0 || fighter.stamina < cost || fighter.down || fighter.block || fighter.dodge) return;
+  if (fighter.counterPose > 0 || fighter.cooldown > 0 || fighter.stamina < cost || fighter.down || fighter.block || fighter.dodge) return;
   fighter.punch = punch;
   fighter.clinchPunch = fighter.grab;
   fighter.punchArm = fighter.grab || (punch !== 'left' && punch !== 'jab') ? 1 : 0;
@@ -21,13 +21,17 @@ export function attack(fighter: FighterState, punch: Punch) {
 }
 
 function advance(fighter: FighterState, distance: number, dt: number) {
+  fighter.gripLock = Math.max(0, fighter.gripLock - dt);
+  fighter.counterCooldown = Math.max(0, fighter.counterCooldown - dt);
+  fighter.counterPose = Math.max(0, fighter.counterPose - dt);
+  fighter.offBalance = Math.max(0, fighter.offBalance - dt * 2.3);
   fighter.contactTime = Math.max(0, fighter.contactTime - dt);
   fighter.impact = Math.max(0, fighter.impact - dt * 2.8);
   fighter.guardImpact = Math.max(0, fighter.guardImpact - dt * 5.8);
   fighter.cooldown = Math.max(0, fighter.cooldown - dt);
-  const staminaRate = fighter.grab ? -12 : fighter.block ? 5 : fighter.attack > 0 ? 4 : 14;
+  const staminaRate = fighter.grab ? -9 : fighter.block ? 5 : fighter.attack > 0 ? 4 : 14;
   fighter.stamina = Math.min(100, Math.max(0, fighter.stamina + dt * staminaRate));
-  fighter.balance = Math.min(100, fighter.balance + dt * 7);
+  if (!fighter.down && !fighter.offBalance) fighter.balance = Math.min(100, fighter.balance + dt * 7);
   if (fighter.down || fighter.attack <= 0) return false;
 
   const { duration, contact, reach } = punches[fighter.punch];
@@ -57,9 +61,37 @@ function hit(attacker: FighterState, defender: FighterState) {
 
 export function updateGrip(holder: FighterState, target: FighterState, intent: boolean, distance: number) {
   const handAvailable = holder.attack <= 0 || holder.punchArm === 1;
-  holder.grab = intent && handAvailable && !holder.down && !target.down &&
+  holder.grab = intent && holder.gripLock <= 0 && handAvailable && !holder.down && !target.down &&
     !holder.dodge && !target.dodge && !holder.block &&
     holder.stamina > (holder.grab ? 3 : 12) && distance < (holder.grab ? 1.44 : 1.24);
+}
+
+export function clinchCounter(actor: FighterState, rival: FighterState, kind: 'break' | 'pull', speed: number) {
+  if (actor.down || rival.down || actor.attack > 0 || actor.counterCooldown > 0) return false;
+  const cost = 14;
+  if (actor.stamina < cost || (kind === 'break' ? !rival.grab : !actor.grab)) return false;
+
+  actor.stamina -= cost;
+  actor.counterKind = kind;
+  actor.counterPose = .28;
+  actor.counterCooldown = .80;
+  if (kind === 'break') {
+    actor.grab = rival.grab = false;
+    actor.gripLock = rival.gripLock = .62;
+    actor.pulled = rival.pulled = 0;
+    rival.offBalance = .36;
+    return true;
+  }
+
+  const unstable = rival.attack > 0 || rival.balance < 45;
+  const leverage = Math.min(1, Math.max(0, speed) / 1.45);
+  rival.offBalance = .55 + leverage * .45;
+  rival.balance = Math.max(0, rival.balance - (unstable ? 30 : 15) - leverage * 15);
+  if (rival.balance === 0) {
+    rival.down = rival.fellFromClinch = true;
+    actor.grab = rival.grab = false;
+  }
+  return true;
 }
 
 function tension(fighter: FighterState, dt: number) {
@@ -81,7 +113,9 @@ export function tickCombat(player: FighterState, enemy: FighterState, dt: number
   enemy.pulled = player.tug;
   player.balance = Math.max(0, player.balance - player.pulled * 22 * dt);
   enemy.balance = Math.max(0, enemy.balance - enemy.pulled * 22 * dt);
+  player.fellFromClinch ||= player.balance <= 0 && player.pulled > 0 && enemyLanded !== "clean";
   player.down = player.health <= 0 || player.balance <= 0;
+  enemy.fellFromClinch ||= enemy.balance <= 0 && enemy.pulled > 0 && playerLanded !== "clean";
   enemy.down = enemy.health <= 0 || enemy.balance <= 0;
   if (player.down || enemy.down) {
     player.grab = enemy.grab = false;
