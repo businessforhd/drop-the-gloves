@@ -145,7 +145,9 @@ pose(f: FighterState, opponent: Character, motion: SkateMotion, dt: number) {
  const turn = angle - this.root.rotation.y;
  this.root.rotation.y += Math.atan2(Math.sin(turn), Math.cos(turn)) * blend;
  const headTurn=facing-this.root.rotation.y;
- this.headPivot.rotation.y=mix(this.headPivot.rotation.y,Math.atan2(Math.sin(headTurn),Math.cos(headTurn))*.78);
+ this.headPivot.rotation.y=mix(this.headPivot.rotation.y,Math.atan2(Math.sin(headTurn),Math.cos(headTurn))*.78 + f.impact*f.recoil*.27);
+ this.headPivot.rotation.x=mix(this.headPivot.rotation.x,f.impact*-.29+f.guardImpact*.07);
+ this.headPivot.rotation.z=mix(this.headPivot.rotation.z,f.impact*f.recoil*.13);
  this.gripWeight = mix(this.gripWeight, f.grab ? 1 : 0);
  const stagger = Math.max(0, (55 - f.balance) / 55);
  const counter = Math.sin(Math.PI * Math.min(1, f.counterPose / .28));

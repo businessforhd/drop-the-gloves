@@ -20,9 +20,9 @@ Open Career Rivals to replay any opponent you've defeated. Rematches use the riv
 
 Open Training, select a rival, and choose Start Drill. Use the normal fight controls to answer their signature move. The feedback panel explains the timing and offers Replay or Change Drill. Free Training is available from the same menu. Turn on Advanced to hide the live hints and mix signature moves with regular attacks and feints. Advanced runs ten attempts automatically. Read the brief timing feedback between attacks, then check the end-of-session report for your timing, feint reads, and practice priorities. Missed attacks and feints get extra repetitions, and stronger recent scores widen the timing variation. Completed sessions are saved per rival in the current browser.
 
-## Video references
+## Fight presentation references
 
-The NHL clips show the glove-drop and post-bout presentation. The game uses original procedural characters, poses and audio.
+The closer camera and on-ice equipment take inspiration from the [Hockey Fight Pro release article](https://www.hockeyfights.com/articles/ratrod-releases-hockey-fight-pro-for-ios). The NHL clips show the glove-drop and post-bout presentation. The game uses original procedural characters, poses and audio.
 
 - [MacKinnon and Clarke drop the gloves](https://www.youtube.com/watch?v=tUagdP-lU6w)
 - [Gudbranson and Deslauriers after the bout](https://www.youtube.com/watch?v=TUy3Zo1DjCY)

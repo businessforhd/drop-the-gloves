@@ -1,3 +1,5 @@
+import { IceSpray } from './iceSpray';
+import { RingsideCamera } from './ringsideCamera';
 import { RematchChallenge, rematchDetails } from './rematchChallenge';
 import { strikeStats } from './combat';
 import { AdvancedSession, SignatureDrill, formatDrillProgress, loadDrillProgress, type DrillResult } from './signatureDrill';
@@ -8,9 +10,28 @@ import { FightAudio } from './audio';
 
 import './style.css';import { Color3 } from '@babylonjs/core/Maths/math.color';
 import { Vector3 } from '@babylonjs/core/Maths/math.vector';
+import { CreateSphere } from '@babylonjs/core/Meshes/Builders/sphereBuilder';
 import { CreateBox } from '@babylonjs/core/Meshes/Builders/boxBuilder';
 import {createRink} from './render';import {Character} from './character';import {setupPhysics,droppedGlove} from './physics';import {Match} from './state';import {Input} from './input';import {AI} from './ai';import {attack,tickCombat,updateGrip,clinchCounter,advanceSweep,startSweep} from './combat';import {hud,menu} from './ui';
-async function main(){const r=createRink(document.querySelector('canvas')!);await setupPhysics(r.scene,r.ice);const a=new Character(r,'Harbor',new Color3(.08,.3,.7),-.60),b=new Character(r,'Iron',new Color3(.7,.08,.1),.60);for(const x of [-2,2]){const glove=CreateBox('dropped glove',{width:.23,height:.18,depth:.32},r.scene);glove.position.set(x,.7,.7);glove.material=r.mat('glove',new Color3(.08,.1,.15));droppedGlove(r.scene,glove)}a.setIdentity(harborJersey,standardStance);b.setIdentity(quickOpponent.jersey,quickOpponent.stance);const career=new Career(), audio=new FightAudio();
+async function main(){const r=createRink(document.querySelector('canvas')!);await setupPhysics(r.scene,r.ice);const a=new Character(r,'Harbor',new Color3(.08,.3,.7),-.60),b=new Character(r,'Iron',new Color3(.7,.08,.1),.60);const spray=new IceSpray(r), ringside=new RingsideCamera(r.camera);
+let playerBrake=0,enemyBrake=0;
+for(const side of [-1,1]){
+ const glove=CreateBox('glove physics',{width:.27,height:.15,depth:.31},r.scene);
+ glove.position.set(side*1.74,.34,.79);
+ glove.visibility=0;
+ const gloveMat=r.mat('discarded glove '+side,side<0?new Color3(.07,.16,.30):new Color3(.31,.07,.08));
+ for(const [name,y,z,sx,sy,sz] of [['pad',0,.045,.25,.15,.22],['cuff',0,-.10,.23,.13,.16],['thumb',.015,.075,.12,.10,.16]] as const){
+  const piece=CreateSphere('glove '+name,{diameter:1,segments:5},r.scene);
+  piece.parent=glove;piece.position.set(name==='thumb'?.105:0,y,z);piece.scaling.set(sx,sy,sz);piece.material=gloveMat;
+ }
+ droppedGlove(r.scene,glove);
+ const shaft=CreateBox('discarded stick shaft',{width:.036,height:.028,depth:1.43},r.scene);
+ shaft.position.set(side*2.48,.027,.52);shaft.rotation.y=side*.62;
+ shaft.material=r.mat('stick grip',new Color3(.15,.19,.25));
+ const blade=CreateBox('stick blade',{width:.31,height:.025,depth:.075},r.scene);
+ blade.parent=shaft;blade.position.set(side*.12,0,.68);blade.material=shaft.material;
+}
+a.setIdentity(harborJersey,standardStance);b.setIdentity(quickOpponent.jersey,quickOpponent.stance);const career=new Career(), audio=new FightAudio();
 const careerButton=document.getElementById('career')!;
 const audioButton=document.getElementById('audio')!;
 const careerStyle=document.getElementById('careerStyle')!;
@@ -96,7 +117,7 @@ const pullButton=document.getElementById("pull")!;
 pullButton.onpointerdown=event=>{event.preventDefault();input.counter=true;};const pauseMenu=document.getElementById("pauseMenu")!;const setPaused=(value:boolean)=>{paused=value;r.scene.physicsEnabled=!value;pauseMenu.hidden=!value;document.body.classList.toggle("paused",value);input.x=input.y=0;input.grab=input.block=input.counter=false;blockReady=true;pullButton.hidden=true;blockButton.textContent="BLOCK";input.pending=null};const resetBout=(training:boolean)=>{
  m.reset(training);
  m.opponent=activeOpponent.name;
- playerSkates.reset();enemySkates.reset();
+ playerSkates.reset();enemySkates.reset();spray.reset();ringside.reset();playerBrake=enemyBrake=0;
  finish=dodgeTime=0;dodgeReady=Math.abs(input.y)<=.75;knockoutStarted=false;
  a.resetMotion();b.resetMotion();ai.reset();
  a.root.position.set(-.60,0,0);b.root.position.set(.60,0,0);
@@ -243,6 +264,12 @@ if(rematchChallenge){
 drill?.observeOutcome(e,enemyLanded,brokeGrip,swept,distance);
 if(p.down||e.down){pullButton.hidden=true;blockButton.textContent="BLOCK";}
 const impactX=dx/gapBefore,impactZ=dz/gapBefore;
+playerBrake=spray.brake(a.root.position,playerSkates,playerBrake);
+enemyBrake=spray.brake(b.root.position,enemySkates,enemyBrake);
+if(playerLanded==='clean'&&e.impact>.72)spray.burst(b.root.position,-impactX,-impactZ,7,1.6);
+if(enemyLanded==='clean'&&p.impact>.72)spray.burst(a.root.position,impactX,impactZ,7,1.6);
+if(playerLanded==='clean'||enemyLanded==='clean')ringside.hit(Math.max(p.impact,e.impact));
+else if(playerLanded||enemyLanded)ringside.hit(.22);
 if(p.grab||e.grab){
  const stretch=Math.max(0,distance-.93);
  const pull=stretch*(p.tug+e.tug)*dt*17;
@@ -292,7 +319,13 @@ if(!paused&&!knockoutStarted&&finish>0&&finish<2.90&&(m.player.down||m.enemy.dow
  if(m.player.down)fall(a,b,playerSkates,m.player.fellFromClinch);
  if(m.enemy.down)fall(b,a,enemySkates,m.enemy.fellFromClinch);
 }
-const gap=Vector3.Distance(a.root.position,b.root.position),engaged=dynamic&&m.active;const action=engaged&&(m.player.attack>0||m.enemy.attack>0);const down=engaged&&(m.player.down||m.enemy.down);const smooth=1-Math.exp(-dt*4);const aspect=r.engine.getRenderWidth()/Math.max(1,r.engine.getRenderHeight());const radius=engaged?Math.max(aspect<1.5?5.8:4.8,Math.min(7.8,4.65+gap*.65-(action?.22:0))):7;const angle=engaged?Math.max(-.16,Math.min(.16,(b.root.position.z-a.root.position.z)*.12)):-0;const beta=engaged?1.32:1.15;const focus=a.root.position.add(b.root.position).scale(.5).add(new Vector3(0,down?.8:engaged?1.12:1.05,0));r.camera.target=Vector3.Lerp(r.camera.target,focus,dynamic?smooth:.06);r.camera.radius+=(radius-r.camera.radius)*smooth;r.camera.alpha+=(-Math.PI/2+angle-r.camera.alpha)*smooth;r.camera.beta+=(beta-r.camera.beta)*smooth;ui+=dt;if(ui>.1){hud(m);ui=0}r.scene.render()})}main().catch(e=>{console.error(e);menu(true,'Initialization failed: '+String(e))});if (import.meta.env.PROD && 'serviceWorker' in navigator) {
+const aspect=r.engine.getRenderWidth()/Math.max(1,r.engine.getRenderHeight());
+if(!paused){
+ spray.step(dt);
+ ringside.update(a.root.position,b.root.position,aspect,dt,dynamic,m.active,
+  m.player.attack>0||m.enemy.attack>0,m.player.down||m.enemy.down);
+}
+ui+=dt;if(ui>.1){hud(m);ui=0}r.scene.render()})}main().catch(e=>{console.error(e);menu(true,'Initialization failed: '+String(e))});if (import.meta.env.PROD && 'serviceWorker' in navigator) {
   window.addEventListener('load', () => {
     void navigator.serviceWorker.register(new URL('offline.js', document.baseURI)).catch(error => {
       console.warn('Offline installation failed', error);
