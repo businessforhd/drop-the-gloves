@@ -1,3 +1,4 @@
+/// <reference types="vite/client" />
 import {SceneLoader,Scene,AnimationGroup,TransformNode} from '@babylonjs/core';
 import '@babylonjs/loaders/glTF';
 export async function previewMotion(scene:Scene, parent:TransformNode){
