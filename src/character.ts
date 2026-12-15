@@ -12,7 +12,12 @@ import { CreateCylinder } from '@babylonjs/core/Meshes/Builders/cylinderBuilder'
 import { CreatePlane } from '@babylonjs/core/Meshes/Builders/planeBuilder';
 import { CreateSphere } from '@babylonjs/core/Meshes/Builders/sphereBuilder';
 import type {Rink} from './render';import type {FighterState} from './state';
-export class Character {root:TransformNode;arms:TransformNode[]=[];elbows:TransformNode[]=[];legs:TransformNode[]=[];private knees:TransformNode[]=[];private skates:TransformNode[]=[];private blades:Mesh[]=[];private rag:ReturnType<typeof hockeyRagdoll>|null=null;knockout(direction:Vector3){if(!this.rag)this.rag=hockeyRagdoll(this.root.getScene(),this.root,this.arms,this.elbows,this.legs,direction)}meshes:Mesh[]=[];constructor(r:Rink,name:string,color:Color3,x:number){
+export class Character {root:TransformNode;arms:TransformNode[]=[];elbows:TransformNode[]=[];legs:TransformNode[]=[];private knees:TransformNode[]=[];private skates:TransformNode[]=[];private blades:Mesh[]=[];private rag:ReturnType<typeof hockeyRagdoll>|null=null;knockout(direction:Vector3, momentum=Vector3.Zero()){
+ if(this.rag)return;
+ const pitchAxis=new Vector3(Math.cos(this.root.rotation.y),0,-Math.sin(this.root.rotation.y));
+ const tumble=Vector3.Cross(Vector3.Up(),direction).scale(-1.5).add(pitchAxis.scale(this.pitchSpeed));
+ this.rag=hockeyRagdoll(this.root.getScene(),this.root,this.arms,this.elbows,this.legs,momentum.add(direction.scale(.65)),tumble);
+}private pitchSpeed=0;meshes:Mesh[]=[];constructor(r:Rink,name:string,color:Color3,x:number){
 this.root=new TransformNode(name,r.scene);this.root.position.x=x;
 const jersey=r.mat(name+' jersey',color),pants=r.mat(name+' pants',new Color3(.035,.045,.065)),skin=r.mat(name+' skin',new Color3(.66,.43,.31)),steel=r.mat(name+' steel',new Color3(.62,.68,.73)),white=r.mat(name+' trim',new Color3(.86,.89,.91)),dark=r.mat(name+' helmet',color.scale(.48)),hair=r.mat(name+' hair',new Color3(.12,.075,.045));for(const m of [jersey,pants,skin,white,hair])m.specularColor=new Color3(.08,.08,.08);
 const add=(b:Mesh,p:Vector3,m:typeof jersey,parent:TransformNode=this.root)=>{b.position.copyFrom(p);b.parent=parent;b.material=m;r.shadows.addShadowCaster(b);r.mirror.renderList?.push(b);this.meshes.push(b);return b};
@@ -53,7 +58,7 @@ for (const side of [-1, 1]) {
   box('skate lace', v(.106, .015, .022), v(0, .09 - lace * .016, .087 + lace * .035), white, skate);
  }
 const arm=new TransformNode('shoulder',r.scene);arm.parent=this.root;arm.position.set(side*.36,1.49,0);this.arms.push(arm);ell('shoulder pad',v(.31,.29,.34),v(0,-.035,0),jersey,arm);taper('upper sleeve',.29,.24,.21,1,v(0,-.19,0),jersey,arm);ell('elbow pad',v(.22,.23,.24),v(0,-.33,.03),jersey,arm);const elbowStart=this.meshes.length;const sleeve=taper('forearm sleeve',.29,.19,.23,1,v(0,-.33,.17),jersey,arm);sleeve.rotation.x=Math.PI/2;box('sleeve stripe',v(.19,.19,.045),v(0,-.33,.27),white,arm);ell('closed fist',v(.16,.18,.19),v(0,-.33,.36),skin,arm);ell('thumb',v(.075,.10,.12),v(-side*.06,-.29,.36),skin,arm);const elbow=new TransformNode('elbow joint',r.scene);elbow.parent=arm;elbow.position.set(0,-.33,.03);for(const mesh of this.meshes.slice(elbowStart)){mesh.parent=elbow;mesh.position.subtractInPlace(elbow.position)}this.elbows.push(elbow)}
-}resetMotion(){this.rag?.dispose();this.rag=null;this.root.rotation.set(0,0,0);this.root.position.y=0}
+}resetMotion(){this.rag?.dispose();this.rag=null;this.pitchSpeed=0;this.root.rotation.set(0,0,0);this.root.position.y=0}
 pose(f: FighterState, target: Vector3, motion: SkateMotion, dt: number) {
  if (this.rag || dt <= 0) return;
  const blend = 1 - Math.exp(-dt * 23);
@@ -78,9 +83,13 @@ pose(f: FighterState, target: Vector3, motion: SkateMotion, dt: number) {
  const angle = facing - .16 + direction * (load * .19 - strike * (hook ? .30 : .16));
  const turn = angle - this.root.rotation.y;
  this.root.rotation.y += Math.atan2(Math.sin(turn), Math.cos(turn)) * blend;
- const pitch = .11 + glide * .09 + motion.brake * .06 + load * (upper ? .13 : .04) + strike * (upper ? -.09 : .055) - f.impact * .20;
+ const stagger = Math.max(0, (55 - f.balance) / 55);
+ const buckle = f.impact * (.25 + stagger * .75);
+ const previousPitch = this.root.rotation.x;
+ const pitch = .11 + glide * .09 + motion.brake * .06 + load * (upper ? .13 : .04) + strike * (upper ? -.09 : .055) - f.impact * .45 - stagger * .06;
  this.root.rotation.x = mix(this.root.rotation.x, pitch);
- this.root.rotation.z = mix(this.root.rotation.z, motion.vz * .06 + f.impact * f.recoil * .13);
+ this.pitchSpeed = Math.max(-3, Math.min(3, (this.root.rotation.x - previousPitch) / dt));
+ this.root.rotation.z = mix(this.root.rotation.z, motion.vz * .06 + f.recoil * (f.impact * .25 + stagger * .07));
 
  for (const [i, arm] of this.arms.entries()) {
   const side = i === 0 ? -1 : 1;
@@ -88,23 +97,23 @@ pose(f: FighterState, target: Vector3, motion: SkateMotion, dt: number) {
   const extension = active ? strike : 0;
   const windup = active ? load : 0;
   const reaching = i === 0 && f.grab && extension === 0;
-  arm.position.z = mix(arm.position.z, extension * (hook ? .15 : .22) - windup * .06);
+  arm.position.z = mix(arm.position.z, extension * (hook ? .15 : .22) - windup * .06 - f.guardImpact * .13);
   const shoulderPitch = (f.block ? -.95 : reaching ? -1.37 : i === 0 ? -.85 : -.74) +
-   windup * (upper ? .50 : .31) - extension * (upper ? 1.09 : .68);
+   windup * (upper ? .50 : .31) - extension * (upper ? 1.09 : .68) - f.guardImpact * .18 + buckle * .22;
   const elbowPitch = (f.block ? -.75 : reaching ? .75 : -.62) +
-   extension * (hook ? 1.15 : upper ? 1.27 : 1.88);
+   extension * (hook ? 1.15 : upper ? 1.27 : 1.88) - f.guardImpact * .30;
   arm.rotation.x = mix(arm.rotation.x, shoulderPitch);
   arm.rotation.y = mix(arm.rotation.y, -side * (.27 + extension * (hook ? 1.02 : .19) - windup * .45));
   arm.rotation.z = mix(arm.rotation.z, side * (.11 + extension * (hook ? .29 : .04)));
   this.elbows[i].rotation.x = mix(this.elbows[i].rotation.x, elbowPitch);
 
   const push = Math.max(0, Math.sin(motion.phase + i * Math.PI)) * motion.push;
-  const flex = (f.dodge ? .17 : 0) + motion.brake * .18;
+  const flex = (f.dodge ? .17 : 0) + motion.brake * .18 + buckle * .25;
   const leg = this.legs[i], knee = this.knees[i], skate = this.skates[i];
   const forward = motion.vx * Math.sin(facing) + motion.vz * Math.cos(facing);
   const lateral = motion.vx * Math.cos(facing) - motion.vz * Math.sin(facing);
   leg.rotation.x = mix(leg.rotation.x, .30 + push * .27 * Math.sign(forward) + flex + side * .06);
-  leg.rotation.z = mix(leg.rotation.z, side * (.18 + push * .27 + motion.brake * .12) - lateral * .08);
+  leg.rotation.z = mix(leg.rotation.z, side * (.18 + push * .27 + motion.brake * .12 + buckle * .18) - lateral * .08);
   leg.rotation.y = mix(leg.rotation.y, side * (.15 + push * .38) + Math.sign(lateral) * motion.brake * .55);
   knee.rotation.x = mix(knee.rotation.x, -.59 - flex + push * .26);
   skate.rotation.x = -(this.root.rotation.x + leg.rotation.x + knee.rotation.x) + push * .15;
@@ -121,7 +130,7 @@ pose(f: FighterState, target: Vector3, motion: SkateMotion, dt: number) {
 
  if (f.contactTime > 0) {
   const toward = new Vector3(Math.sin(facing), 0, Math.cos(facing));
-  const contactPoint = target.subtract(toward.scale(.29));
+  const contactPoint = target.subtract(toward.scale(f.guardedContact ? .47 : .29));
   contactPoint.y += upper ? 1.65 : hook ? 1.51 : 1.56;
   this.placeFist(strikingArm, contactPoint, Math.min(1, f.contactTime / .075));
  }

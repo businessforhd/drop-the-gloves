@@ -19,7 +19,8 @@ export function attack(fighter: FighterState, punch: Punch) {
 
 function advance(fighter: FighterState, distance: number, dt: number) {
   fighter.contactTime = Math.max(0, fighter.contactTime - dt);
-  fighter.impact = Math.max(0, fighter.impact - dt * 3.8);
+  fighter.impact = Math.max(0, fighter.impact - dt * 2.8);
+  fighter.guardImpact = Math.max(0, fighter.guardImpact - dt * 5.8);
   fighter.cooldown = Math.max(0, fighter.cooldown - dt);
   fighter.grab &&= distance < 1.65 && fighter.stamina > 1 && !fighter.block;
   const staminaRate = fighter.grab ? -12 : fighter.block ? 5 : fighter.attack > 0 ? 4 : 14;
@@ -39,12 +40,17 @@ function hit(attacker: FighterState, defender: FighterState) {
   attacker.contactTime = .12;
   const { damage } = punches[attacker.punch];
   const guarded = defender.block && defender.stamina >= 5;
-  if (guarded) defender.stamina = Math.max(0, defender.stamina - damage * .55);
-  defender.impact = Math.min(1, damage / (guarded ? 42 : 15));
+  attacker.guardedContact = guarded;
+  if (guarded) {
+    defender.stamina = Math.max(0, defender.stamina - damage * .55);
+    defender.guardImpact = Math.min(1, .38 + damage / 32);
+  } else {
+    defender.impact = Math.min(1, .22 + damage / 20);
+  }
   defender.recoil = attacker.punch === 'left' ? -1 : 1;
   defender.health = Math.max(0, defender.health - damage * (guarded ? .2 : 1));
   defender.balance = Math.max(0, defender.balance - damage * (guarded ? .45 : 1.8));
-  return true;
+  return guarded ? 'blocked' : 'clean';
 }
 
 export function tickCombat(player: FighterState, enemy: FighterState, dt: number, distance: number) {
@@ -56,5 +62,5 @@ export function tickCombat(player: FighterState, enemy: FighterState, dt: number
   if (enemy.grab && !player.dodge) player.balance = Math.max(0, player.balance - 19 * dt);
   player.down = player.health <= 0 || player.balance <= 0;
   enemy.down = enemy.health <= 0 || enemy.balance <= 0;
-  return playerLanded || enemyLanded;
+  return { playerLanded, enemyLanded };
 }

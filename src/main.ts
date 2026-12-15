@@ -26,20 +26,33 @@ const pursuit=!m.training&&!e.attack&&!e.block?Math.max(0,Math.min(1,(Math.hypot
 const gapBefore=Math.max(.01,Math.hypot(dx,dz));
 enemySkates.step(b.root.position,dx/gapBefore*pursuit,dz/gapBefore*pursuit,dt,a.root.position.x+.90,2.5,1.15);
 const distance=Math.hypot(a.root.position.x-b.root.position.x,a.root.position.z-b.root.position.z);
-if(tickCombat(p,e,dt,distance))audio.play(95,.11);if(m.training&&e.down){e.reset()}if(!m.training)m.time-=dt;if(p.down||e.down||m.time<=0){finish=p.down||e.down?3:.95;}}if(finish>0&&!paused){
+const {playerLanded,enemyLanded}=tickCombat(p,e,dt,distance);
+const impactX=dx/gapBefore,impactZ=dz/gapBefore;
+if(playerLanded==='clean'){
+ enemySkates.vx-=impactX*e.impact*.95;enemySkates.vz-=impactZ*e.impact*.95;
+}
+if(enemyLanded==='clean'){
+ playerSkates.vx+=impactX*p.impact*.95;playerSkates.vz+=impactZ*p.impact*.95;
+}
+if(playerLanded==='clean'||enemyLanded==='clean')audio.play(72,.15);
+else if(playerLanded||enemyLanded)audio.play(185,.065);if(m.training&&e.down){e.health=100;e.balance=100;e.down=false;}if(!m.training)m.time-=dt;if(p.down||e.down||m.time<=0){finish=p.down||e.down?3:.95;}}if(finish>0&&!paused){
 for(const fighter of [m.player,m.enemy]){
  fighter.contactTime=Math.max(0,fighter.contactTime-dt);
  fighter.attack=Math.max(0,fighter.attack-dt);
+}
+if(!knockoutStarted){
+ if(m.player.down)playerSkates.step(a.root.position,0,0,dt,-2.5,2.5,1.35);
+ if(m.enemy.down)enemySkates.step(b.root.position,0,0,dt,-2.5,2.5,1.35);
 }
 if(!m.player.down&&m.enemy.down){playerSkates.step(a.root.position,input.x,-input.y,dt,-2.5,2.5,1.35);}finish=Math.max(0,finish-dt);if(finish===0){const p=m.player,e=m.enemy;m.active=false;const result=p.down&&e.down?0:p.down?-1:e.down?1:Math.sign(p.health-e.health);
 if(careerFight&&result>0){career.win();syncCareer()}
 audio.play(result>0?730:300,.35);
 menu(true,result>0?(careerFight&&career.stage===opponents.length?'Career complete · Champion':e.down?'You win by knockout!':'You win on points!'):result<0?'Opponent wins':'Draw');document.getElementById('quick')!.textContent='Fight again'}}a.pose(m.player,b.root.position,playerSkates,paused?0:dt);
 b.pose(m.enemy,a.root.position,enemySkates,paused?0:dt);
-if(!paused&&!knockoutStarted&&finish>0&&finish<2.86&&(m.player.down||m.enemy.down)){
+if(!paused&&!knockoutStarted&&finish>0&&finish<2.90&&(m.player.down||m.enemy.down)){
  knockoutStarted=true;
- if(m.player.down)a.knockout(a.root.position.subtract(b.root.position).normalize());
- if(m.enemy.down)b.knockout(b.root.position.subtract(a.root.position).normalize());
+ if(m.player.down)a.knockout(new Vector3(a.root.position.x-b.root.position.x,0,a.root.position.z-b.root.position.z).normalize(),new Vector3(playerSkates.vx,0,playerSkates.vz));
+ if(m.enemy.down)b.knockout(new Vector3(b.root.position.x-a.root.position.x,0,b.root.position.z-a.root.position.z).normalize(),new Vector3(enemySkates.vx,0,enemySkates.vz));
 }
 const gap=Vector3.Distance(a.root.position,b.root.position),engaged=dynamic&&m.active;const action=engaged&&(m.player.attack>0||m.enemy.attack>0);const down=engaged&&(m.player.down||m.enemy.down);const smooth=1-Math.exp(-dt*4);const aspect=r.engine.getRenderWidth()/Math.max(1,r.engine.getRenderHeight());const radius=engaged?Math.max(aspect<1.5?5.8:4.8,Math.min(7.8,4.65+gap*.65-(action?.22:0))):7;const angle=engaged?Math.max(-.16,Math.min(.16,(b.root.position.z-a.root.position.z)*.12)):-0;const beta=engaged?1.32:1.15;const focus=a.root.position.add(b.root.position).scale(.5).add(new Vector3(0,down?.8:engaged?1.12:1.05,0));r.camera.target=Vector3.Lerp(r.camera.target,focus,dynamic?smooth:.06);r.camera.radius+=(radius-r.camera.radius)*smooth;r.camera.alpha+=(-Math.PI/2+angle-r.camera.alpha)*smooth;r.camera.beta+=(beta-r.camera.beta)*smooth;ui+=dt;if(ui>.1){hud(m);ui=0}r.scene.render()})}main().catch(e=>{console.error(e);menu(true,'Initialization failed: '+String(e))});if (import.meta.env.PROD && 'serviceWorker' in navigator) {
   window.addEventListener('load', () => {
