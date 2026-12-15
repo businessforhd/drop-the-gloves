@@ -14,7 +14,7 @@ Hold G or the Grab button near your opponent to clinch. Skate while holding to t
 
 ## Signature drills
 
-Open Training, select a rival, and choose Start Drill. Use the normal fight controls to answer their signature move. The feedback panel explains the timing and offers Replay or Change Drill. Free Training is available from the same menu. Turn on Advanced to hide the live hints and mix signature moves with regular attacks and feints. Use Next Attempt to draw another move and see the timing feedback after it resolves.
+Open Training, select a rival, and choose Start Drill. Use the normal fight controls to answer their signature move. The feedback panel explains the timing and offers Replay or Change Drill. Free Training is available from the same menu. Turn on Advanced to hide the live hints and mix signature moves with regular attacks and feints. Advanced runs ten attempts automatically. Read the brief timing feedback between attacks, then check the end-of-session report for your timing, feint reads, and practice priorities.
 
 ## Video references
 

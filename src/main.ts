@@ -1,4 +1,4 @@
-import { DrillMix, SignatureDrill } from './signatureDrill';
+import { AdvancedSession, SignatureDrill, type DrillResult } from './signatureDrill';
 import { createSignatureTell } from './signatureTell';
 import { SkateMotion } from './skateMotion';
 import { Career, opponents, quickOpponent, harborJersey, standardStance } from './career';
@@ -28,7 +28,11 @@ const trainingMenu=document.getElementById('trainingMenu')!;
 const drillSelect=document.getElementById('drillOpponent') as HTMLSelectElement;
 const drillPanel=document.getElementById('drillPanel')!;
 const advancedSelect=document.getElementById('advancedDrill') as HTMLInputElement;
-const drillMix=new DrillMix();
+let session: AdvancedSession | null=null;
+const drillProgress=document.getElementById('drillProgress')!;
+const drillSummary=document.getElementById('drillSummary')!;
+const drillFeints=document.getElementById('drillFeints')!;
+const drillAdvice=document.getElementById('drillAdvice')!;
 const replayButton=document.getElementById('replayDrill')!;
 const drillHeadline=document.getElementById('drillHeadline')!;
 const drillDescription=document.getElementById('drillDescription')!;
@@ -36,27 +40,65 @@ const drillActions=document.getElementById('drillActions')!;
 for(const [index,opponent] of opponents.entries()){
  drillSelect.add(new Option(opponent.name+' — '+opponent.signature,String(index)));
 }
-const showDrill=(headline:string,description:string,replay:boolean)=>{
+const showDrill=(headline:string,description:string,result?:DrillResult)=>{
  drillHeadline.textContent=headline;
  drillDescription.textContent=description;
- drillActions.hidden=!replay;
+ drillActions.hidden=!result||session!==null;
+ if(result&&session)session.record(result);
 };
 const clearDrill=()=>{
- drill=null;drillIndex=null;drillPanel.hidden=true;
+ drill=null;drillIndex=null;session=null;drillPanel.hidden=true;
+ drillSummary.hidden=true;drillProgress.hidden=true;
+ drillPanel.classList.remove('session-summary');
  document.body.classList.remove('drilling');
+};
+const showSessionSummary=(finished:AdvancedSession)=>{
+ m.active=false;
+ document.body.classList.remove('in-fight');
+ const report=finished.summary();
+ drillHeadline.textContent='Session complete';
+ drillDescription.textContent=report.timing;
+ drillFeints.textContent=report.feints;
+ drillAdvice.replaceChildren(...report.advice.map(tip=>{
+  const item=document.createElement('li');item.textContent=tip;return item;
+ }));
+ drillSummary.hidden=false;
+ drillActions.hidden=false;
+ drillPanel.classList.add('session-summary');
+ replayButton.textContent='RUN AGAIN';
+ replayButton.focus();
 };
 const m=new Match(),input=new Input(),ai=new AI();const playerSkates=new SkateMotion(),enemySkates=new SkateMotion();let finish=0,dodgeTime=0,dodgeReady=true,knockoutStarted=false;let paused=false,blockReady=true;const blockButton=document.getElementById("block")!;
 const pullButton=document.getElementById("pull")!;
-pullButton.onpointerdown=event=>{event.preventDefault();input.counter=true;};const pauseMenu=document.getElementById("pauseMenu")!;const setPaused=(value:boolean)=>{paused=value;r.scene.physicsEnabled=!value;pauseMenu.hidden=!value;document.body.classList.toggle("paused",value);input.x=input.y=0;input.grab=input.block=input.counter=false;blockReady=true;pullButton.hidden=true;blockButton.textContent="BLOCK";input.pending=null};const start=(training:boolean, ranked=false, selectedDrill:number|null=null)=>{
- clearDrill();trainingMenu.hidden=true;careerFight=ranked;audio.play(580,.25);setPaused(false);m.reset(training);activeOpponent=selectedDrill!==null?opponents[selectedDrill]:ranked?opponents[career.stage]:quickOpponent;m.opponent=activeOpponent.name;b.setIdentity(activeOpponent.jersey,activeOpponent.stance);playerSkates.reset();enemySkates.reset();finish=dodgeTime=0;dodgeReady=true;knockoutStarted=false;a.resetMotion();b.resetMotion();ai.reset();a.root.position.set(-.60,0,0);b.root.position.set(.60,0,0);input.pending=null;menu(false);
-if(selectedDrill!==null){
- drillIndex=selectedDrill;
- const variation=advancedSelect.checked?drillMix.next():null;
- drill=new SignatureDrill(activeOpponent.style,showDrill,variation);
- replayButton.textContent=drill.advanced?'NEXT ATTEMPT':'REPLAY';
- drillPanel.hidden=false;
- document.body.classList.add('drilling');
-}
+pullButton.onpointerdown=event=>{event.preventDefault();input.counter=true;};const pauseMenu=document.getElementById("pauseMenu")!;const setPaused=(value:boolean)=>{paused=value;r.scene.physicsEnabled=!value;pauseMenu.hidden=!value;document.body.classList.toggle("paused",value);input.x=input.y=0;input.grab=input.block=input.counter=false;blockReady=true;pullButton.hidden=true;blockButton.textContent="BLOCK";input.pending=null};const resetBout=(training:boolean)=>{
+ m.reset(training);
+ m.opponent=activeOpponent.name;
+ playerSkates.reset();enemySkates.reset();
+ finish=dodgeTime=0;dodgeReady=Math.abs(input.y)<=.75;knockoutStarted=false;
+ a.resetMotion();b.resetMotion();ai.reset();
+ a.root.position.set(-.60,0,0);b.root.position.set(.60,0,0);
+ input.pending=null;input.counter=false;
+};
+const startAttempt=()=>{
+ resetBout(true);
+ drill=new SignatureDrill(activeOpponent.style,showDrill,session?.next()??null);
+ drillProgress.hidden=!session;
+ if(session)drillProgress.textContent='Attempt '+session.attempt+' / '+session.length;
+};
+const start=(training:boolean, ranked=false, selectedDrill:number|null=null)=>{
+ clearDrill();trainingMenu.hidden=true;careerFight=ranked;
+ audio.play(580,.25);setPaused(false);
+ activeOpponent=selectedDrill!==null?opponents[selectedDrill]:ranked?opponents[career.stage]:quickOpponent;
+ b.setIdentity(activeOpponent.jersey,activeOpponent.stance);
+ if(selectedDrill!==null){
+  drillIndex=selectedDrill;
+  session=advancedSelect.checked?new AdvancedSession():null;
+  startAttempt();
+  replayButton.textContent='REPLAY';
+  drillPanel.hidden=false;
+  document.body.classList.add('drilling');
+ }else resetBout(training);
+ menu(false);
 };careerButton.onclick=()=>start(false,true);document.getElementById('quick')!.onclick=()=>start(false);const openTraining=()=>{
  m.active=false;setPaused(false);clearDrill();menu(false);
  document.body.classList.remove('in-fight');trainingMenu.hidden=false;drillSelect.focus();
@@ -65,10 +107,15 @@ document.getElementById('training')!.onclick=openTraining;
 document.getElementById('trainingBack')!.onclick=()=>{trainingMenu.hidden=true;menu(true);};
 document.getElementById('freeTraining')!.onclick=()=>start(true);
 document.getElementById('startDrill')!.onclick=()=>{
- drillMix.reset();start(true,false,Number(drillSelect.value));
+ start(true,false,Number(drillSelect.value));
 };
 replayButton.onclick=()=>start(true,false,drillIndex);
-document.getElementById('changeDrill')!.onclick=openTraining;document.getElementById('pause')!.onclick=()=>{if(m.active)setPaused(true)};document.getElementById('resume')!.onclick=()=>setPaused(false);document.getElementById('restart')!.onclick=()=>start(m.training,careerFight,drillIndex);document.getElementById('exit')!.onclick=()=>{m.active=false;setPaused(false);clearDrill();menu(true,'One rink. Two enforcers.');document.getElementById('quick')!.textContent='QUICK FIGHT'};let dynamic=true;try{dynamic=localStorage.getItem('dtg-camera')!=='classic'}catch{}const cameraButtons=['cameraMode','pauseCamera'];const syncCamera=()=>{for(const id of cameraButtons)document.getElementById(id)!.textContent='Camera: '+(dynamic?'Dynamic':'Classic')};for(const id of cameraButtons)document.getElementById(id)!.onclick=()=>{dynamic=!dynamic;try{localStorage.setItem('dtg-camera',dynamic?'dynamic':'classic')}catch{}syncCamera()};syncCamera();let high=false;r.setHighQuality(false);document.getElementById('quality')!.onclick=()=>{high=!high;r.engine.setHardwareScalingLevel(high?1:Math.max(1,devicePixelRatio));r.setHighQuality(high);document.getElementById('quality')!.textContent='Graphics: '+(high?'High':'Low')};window.addEventListener('resize',()=>r.engine.resize());let ui=0;r.engine.runRenderLoop(()=>{const dt=Math.min(.05,r.engine.getDeltaTime()/1000);if(m.active&&!paused&&finish===0){const p=m.player,e=m.enemy;drill?.prepare(p,e,dt);const dodgeInput=Math.abs(input.y)>.75;
+document.getElementById('changeDrill')!.onclick=openTraining;document.getElementById('pause')!.onclick=()=>{if(m.active)setPaused(true)};document.getElementById('resume')!.onclick=()=>setPaused(false);document.getElementById('restart')!.onclick=()=>start(m.training,careerFight,drillIndex);document.getElementById('exit')!.onclick=()=>{m.active=false;setPaused(false);clearDrill();menu(true,'One rink. Two enforcers.');document.getElementById('quick')!.textContent='QUICK FIGHT'};let dynamic=true;try{dynamic=localStorage.getItem('dtg-camera')!=='classic'}catch{}const cameraButtons=['cameraMode','pauseCamera'];const syncCamera=()=>{for(const id of cameraButtons)document.getElementById(id)!.textContent='Camera: '+(dynamic?'Dynamic':'Classic')};for(const id of cameraButtons)document.getElementById(id)!.onclick=()=>{dynamic=!dynamic;try{localStorage.setItem('dtg-camera',dynamic?'dynamic':'classic')}catch{}syncCamera()};syncCamera();let high=false;r.setHighQuality(false);document.getElementById('quality')!.onclick=()=>{high=!high;r.engine.setHardwareScalingLevel(high?1:Math.max(1,devicePixelRatio));r.setHighQuality(high);document.getElementById('quality')!.textContent='Graphics: '+(high?'High':'Low')};window.addEventListener('resize',()=>r.engine.resize());let ui=0;r.engine.runRenderLoop(()=>{const dt=Math.min(.05,r.engine.getDeltaTime()/1000);
+if(!paused&&session?.tick(dt)){
+ if(session.complete)showSessionSummary(session);
+ else startAttempt();
+}
+if(m.active&&!paused&&finish===0){const p=m.player,e=m.enemy;drill?.prepare(p,e,dt);const dodgeInput=Math.abs(input.y)>.75;
 if(!dodgeInput)dodgeReady=true;
 dodgeTime=Math.max(0,dodgeTime-dt);
 if(dodgeInput&&dodgeReady&&!input.grab&&!input.block&&!p.attack&&p.stamina>=15){

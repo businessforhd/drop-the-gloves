@@ -5,8 +5,10 @@ import type { FighterState, Punch, SignatureStrike } from './state';
 type SignatureMove = 'snap' | 'hammer' | 'sweep' | 'cold';
 type Move = SignatureMove | 'jab' | 'right';
 type Variation = 'signature' | 'feint' | 'jab' | 'right';
+type DrillGrade = 'On time' | 'Too early' | 'Too late' | 'No counter' | 'Grip escaped' | 'Good read' | 'Bit on the feint';
+export type DrillResult = { grade: DrillGrade; move: Move; feint: boolean };
 
-export class DrillMix {
+class DrillMix {
   private bag: Variation[] = [];
   private previous: Variation | null = null;
 
@@ -19,10 +21,7 @@ export class DrillMix {
     return next;
   }
 
-  reset() {
-    this.bag = [];
-    this.previous = null;
-  }
+
 }
 type Controls = { block: boolean; dodge: boolean; retreat: boolean; break: boolean };
 
@@ -37,6 +36,65 @@ const moves: Record<Move, { control: keyof Controls; prompt: string; success: st
   jab: { control: 'block', prompt: 'Read the quick extension and block or dodge.', success: 'You defended the regular jab.' },
   right: { control: 'block', prompt: 'Read the rear shoulder and block or dodge.', success: 'You defended the regular hook.' },
 };
+const moveNames: Record<Move, string> = {
+  snap: 'Snap Jab', hammer: 'Hammer Hook', sweep: 'Jersey Sweep',
+  cold: 'Cold Counter', jab: 'Regular jab', right: 'Regular hook',
+};
+const practice: Record<Move, string> = {
+  snap: 'Hold your guard through the lead-hand jab.',
+  hammer: 'Wait for the coiled shoulder to unwind before dodging.',
+  sweep: 'Break the grip after the skates plant, before the pull.',
+  cold: 'Start skating backward as soon as Black Ice drops low.',
+  jab: 'Watch the lead hand and hold guard through contact.',
+  right: 'Watch the rear shoulder and block or dodge as it turns.',
+};
+
+export class AdvancedSession {
+  readonly length = 10;
+  private mix = new DrillMix();
+  private results: DrillResult[] = [];
+  private feedbackTime = 0;
+  get completed() { return this.results.length; }
+  get attempt() { return Math.min(this.completed + 1, this.length); }
+  get complete() { return this.completed === this.length; }
+
+  next() { return this.mix.next(); }
+
+  record(result: DrillResult) {
+    this.results.push(result);
+    this.feedbackTime = 1.35;
+  }
+
+  tick(dt: number) {
+    if (this.feedbackTime <= 0) return false;
+    this.feedbackTime = Math.max(0, this.feedbackTime - dt);
+    return this.feedbackTime === 0;
+  }
+
+  summary() {
+    const strikes = this.results.filter(result => !result.feint);
+    const feints = this.results.filter(result => result.feint);
+    const count = (grade: DrillGrade) => strikes.filter(result => result.grade === grade).length;
+    const onTime = count('On time'), early = count('Too early'), late = count('Too late');
+    const missed = strikes.length - onTime - early - late;
+    const reads = feints.filter(result => result.grade === 'Good read').length;
+    const bites = feints.length - reads;
+    const trouble = new Map<Move, number>();
+    for (const result of strikes) {
+      if (result.grade !== 'On time') trouble.set(result.move, (trouble.get(result.move) ?? 0) + 1);
+    }
+    const targets = [...trouble.entries()].sort((a, b) => b[1] - a[1]).slice(0, 2);
+    const advice = targets.map(([move]) => moveNames[move] + ' — ' + practice[move]);
+    if (bites > 0) advice.push('Feints — Watch for the follow-through before you commit to a dodge or grip break.');
+    if (!advice.length) advice.push('Try another rival to practice a different signature windup.');
+    return {
+      timing: onTime+' / '+strikes.length+' on time · '+early+' early · '+late+' late · '+missed+' missed',
+      feints: reads+' / '+feints.length+' feints read · '+bites+(bites === 1 ? ' bite' : ' bites'),
+      advice,
+    };
+  }
+}
+
 const strikes: Record<SignatureStrike, Punch> = { snap: 'jab', hammer: 'right', cold: 'upper' };
 const setupTime = .75;
 const retryWindow = .52;
@@ -57,14 +115,14 @@ export class SignatureDrill {
 
   constructor(
     style: FightStyle,
-    private show: (headline: string, description: string, replay: boolean) => void,
+    private show: (headline: string, description: string, result?: DrillResult) => void,
     variation: Variation | null = null,
   ) {
     this.advanced = variation !== null;
     this.feint = variation === 'feint';
     this.move = variation === 'jab' || variation === 'right' ? variation : moveForStyle[style]!;
     this.launchAt = this.advanced ? .55 + Math.random() * .75 : setupTime;
-    this.show(this.advanced ? 'Watch the opponent' : 'Get ready', this.advanced ? '' : moves[this.move].prompt, false);
+    this.show(this.advanced ? 'Watch the opponent' : 'Get ready', this.advanced ? '' : moves[this.move].prompt);
   }
 
   prepare(player: FighterState, enemy: FighterState, dt: number) {
@@ -73,7 +131,7 @@ export class SignatureDrill {
     if (this.move === 'sweep' && this.elapsed <= dt) enemy.grab = true;
     if (!this.launched && this.elapsed >= this.launchAt) {
       this.launched = true;
-      if (!this.advanced) this.show('Read the windup', moves[this.move].prompt, false);
+      if (!this.advanced) this.show('Read the windup', moves[this.move].prompt);
       if (this.move === 'sweep') {
         if (!startSweep(enemy, player)) {
           this.finish('Too early', 'The grip opened before Avalanche planted their skates.');
@@ -149,15 +207,14 @@ export class SignatureDrill {
     } else if (this.move === 'cold' && this.previousInput) {
       this.finish('Too late', 'You were still in range at impact. Start skating back when Black Ice drops low.');
     } else {
-      this.show('Impact', this.advanced ? '' : moves[this.move].prompt, false);
+      this.show('Impact', this.advanced ? '' : moves[this.move].prompt);
     }
   }
 
-  private finish(headline: string, description: string) {
+  private finish(headline: DrillGrade, description: string) {
     this.finished = true;
-    const name = this.move === 'jab' ? 'Regular jab' : this.move === 'right' ? 'Regular hook' :
-      this.move === 'snap' ? 'Snap Jab' : this.move === 'hammer' ? 'Hammer Hook' :
-      this.move === 'sweep' ? 'Jersey Sweep' : 'Cold Counter';
-    this.show(headline, this.advanced ? (this.feint ? name+' feint' : name)+'. '+description : description, true);
+    const name = moveNames[this.move];
+    this.show(headline, this.advanced ? (this.feint ? name+' feint' : name)+'. '+description : description,
+      { grade: headline, move: this.move, feint: this.feint });
   }
 }
