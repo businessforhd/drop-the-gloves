@@ -26,3 +26,5 @@ button:disabled{opacity:.55;cursor:default}
 body.drilling #camera{display:none}
 @media(orientation:portrait){#drillPanel{bottom:20%;width:min(75vw,370px)}}
 body.paused #drillPanel{display:none}
+#trainingMenu .drillMode{display:flex;align-items:center;gap:7px;font-size:12px;color:#dbe6f2}
+#advancedDrill{width:16px;height:16px;accent-color:#efc16c}

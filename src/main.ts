@@ -1,4 +1,4 @@
-import { SignatureDrill } from './signatureDrill';
+import { DrillMix, SignatureDrill } from './signatureDrill';
 import { createSignatureTell } from './signatureTell';
 import { SkateMotion } from './skateMotion';
 import { Career, opponents, quickOpponent, harborJersey, standardStance } from './career';
@@ -27,6 +27,9 @@ let careerFight=false, activeOpponent=quickOpponent, drill: SignatureDrill | nul
 const trainingMenu=document.getElementById('trainingMenu')!;
 const drillSelect=document.getElementById('drillOpponent') as HTMLSelectElement;
 const drillPanel=document.getElementById('drillPanel')!;
+const advancedSelect=document.getElementById('advancedDrill') as HTMLInputElement;
+const drillMix=new DrillMix();
+const replayButton=document.getElementById('replayDrill')!;
 const drillHeadline=document.getElementById('drillHeadline')!;
 const drillDescription=document.getElementById('drillDescription')!;
 const drillActions=document.getElementById('drillActions')!;
@@ -48,7 +51,9 @@ pullButton.onpointerdown=event=>{event.preventDefault();input.counter=true;};con
  clearDrill();trainingMenu.hidden=true;careerFight=ranked;audio.play(580,.25);setPaused(false);m.reset(training);activeOpponent=selectedDrill!==null?opponents[selectedDrill]:ranked?opponents[career.stage]:quickOpponent;m.opponent=activeOpponent.name;b.setIdentity(activeOpponent.jersey,activeOpponent.stance);playerSkates.reset();enemySkates.reset();finish=dodgeTime=0;dodgeReady=true;knockoutStarted=false;a.resetMotion();b.resetMotion();ai.reset();a.root.position.set(-.60,0,0);b.root.position.set(.60,0,0);input.pending=null;menu(false);
 if(selectedDrill!==null){
  drillIndex=selectedDrill;
- drill=new SignatureDrill(activeOpponent.style,showDrill);
+ const variation=advancedSelect.checked?drillMix.next():null;
+ drill=new SignatureDrill(activeOpponent.style,showDrill,variation);
+ replayButton.textContent=drill.advanced?'NEXT ATTEMPT':'REPLAY';
  drillPanel.hidden=false;
  document.body.classList.add('drilling');
 }
@@ -59,8 +64,10 @@ if(selectedDrill!==null){
 document.getElementById('training')!.onclick=openTraining;
 document.getElementById('trainingBack')!.onclick=()=>{trainingMenu.hidden=true;menu(true);};
 document.getElementById('freeTraining')!.onclick=()=>start(true);
-document.getElementById('startDrill')!.onclick=()=>start(true,false,Number(drillSelect.value));
-document.getElementById('replayDrill')!.onclick=()=>start(true,false,drillIndex);
+document.getElementById('startDrill')!.onclick=()=>{
+ drillMix.reset();start(true,false,Number(drillSelect.value));
+};
+replayButton.onclick=()=>start(true,false,drillIndex);
 document.getElementById('changeDrill')!.onclick=openTraining;document.getElementById('pause')!.onclick=()=>{if(m.active)setPaused(true)};document.getElementById('resume')!.onclick=()=>setPaused(false);document.getElementById('restart')!.onclick=()=>start(m.training,careerFight,drillIndex);document.getElementById('exit')!.onclick=()=>{m.active=false;setPaused(false);clearDrill();menu(true,'One rink. Two enforcers.');document.getElementById('quick')!.textContent='QUICK FIGHT'};let dynamic=true;try{dynamic=localStorage.getItem('dtg-camera')!=='classic'}catch{}const cameraButtons=['cameraMode','pauseCamera'];const syncCamera=()=>{for(const id of cameraButtons)document.getElementById(id)!.textContent='Camera: '+(dynamic?'Dynamic':'Classic')};for(const id of cameraButtons)document.getElementById(id)!.onclick=()=>{dynamic=!dynamic;try{localStorage.setItem('dtg-camera',dynamic?'dynamic':'classic')}catch{}syncCamera()};syncCamera();let high=false;r.setHighQuality(false);document.getElementById('quality')!.onclick=()=>{high=!high;r.engine.setHardwareScalingLevel(high?1:Math.max(1,devicePixelRatio));r.setHighQuality(high);document.getElementById('quality')!.textContent='Graphics: '+(high?'High':'Low')};window.addEventListener('resize',()=>r.engine.resize());let ui=0;r.engine.runRenderLoop(()=>{const dt=Math.min(.05,r.engine.getDeltaTime()/1000);if(m.active&&!paused&&finish===0){const p=m.player,e=m.enemy;drill?.prepare(p,e,dt);const dodgeInput=Math.abs(input.y)>.75;
 if(!dodgeInput)dodgeReady=true;
 dodgeTime=Math.max(0,dodgeTime-dt);
@@ -154,7 +161,7 @@ if(careerFight&&result>0){career.win();syncCareer()}
 audio.play(result>0?730:300,.35);
 menu(true,result>0?(careerFight&&career.stage===opponents.length?'Career complete · Champion':e.fellFromClinch?'You win by takedown!':e.down?'You win by knockout!':'You win on points!'):result<0?(p.fellFromClinch?'Opponent wins by takedown':'Opponent wins'):'Draw');document.getElementById('quick')!.textContent='Fight again'}}a.updateJersey(m.player.pulled);b.updateJersey(m.enemy.pulled);a.pose(m.player,b,playerSkates,paused?0:dt);
 b.pose(m.enemy,a,enemySkates,paused?0:dt);
-showSignatureTell(m.enemy,m.active&&!paused&&finish===0);
+showSignatureTell(m.enemy,m.active&&!paused&&finish===0&&!drill?.advanced);
 if(!paused&&!knockoutStarted&&finish>0&&finish<2.90&&(m.player.down||m.enemy.down)){
  knockoutStarted=true;
  const fall=(fighter:Character,opponent:Character,skates:SkateMotion,trip:boolean)=>{
