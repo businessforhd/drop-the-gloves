@@ -66,6 +66,11 @@ export function updateGrip(holder: FighterState, target: FighterState, intent: b
     holder.stamina > (holder.grab ? 3 : 12) && distance < (holder.grab ? 1.44 : 1.24);
 }
 
+export function pullBalanceLoss(target: FighterState, speed: number) {
+  const leverage = Math.min(1, Math.max(0, speed) / 1.45);
+  return (target.attack > 0 || target.balance < 45 ? 30 : 15) + leverage * 15;
+}
+
 export function clinchCounter(actor: FighterState, rival: FighterState, kind: 'break' | 'pull', speed: number) {
   if (actor.down || rival.down || actor.attack > 0 || actor.counterCooldown > 0) return false;
   const cost = 14;
@@ -83,10 +88,9 @@ export function clinchCounter(actor: FighterState, rival: FighterState, kind: 'b
     return true;
   }
 
-  const unstable = rival.attack > 0 || rival.balance < 45;
   const leverage = Math.min(1, Math.max(0, speed) / 1.45);
   rival.offBalance = .55 + leverage * .45;
-  rival.balance = Math.max(0, rival.balance - (unstable ? 30 : 15) - leverage * 15);
+  rival.balance = Math.max(0, rival.balance - pullBalanceLoss(rival, speed));
   if (rival.balance === 0) {
     rival.down = rival.fellFromClinch = true;
     actor.grab = rival.grab = false;
