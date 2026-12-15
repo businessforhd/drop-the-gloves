@@ -8,9 +8,9 @@ export const punches = {
 };
 
 const signatureStats = {
-  snap: { damage: 8, cost: 9, duration: .25, contact: .37, reach: 1.44 },
-  hammer: { damage: 21, cost: 23, duration: .77, contact: .54, reach: 1.32 },
-  cold: { damage: 20, cost: 19, duration: .43, contact: .44, reach: 1.30 },
+  snap: { damage: 8, cost: 9, duration: .57, contact: .60, reach: 1.44 },
+  hammer: { damage: 21, cost: 23, duration: 1.08, contact: .65, reach: 1.32 },
+  cold: { damage: 20, cost: 19, duration: .79, contact: .70, reach: 1.30 },
 };
 
 export function strikeStats(fighter: FighterState) {
@@ -27,7 +27,7 @@ export function attack(fighter: FighterState, punch: Punch, signature: Signature
   fighter.punchArm = fighter.grab || (punch !== 'left' && punch !== 'jab') ? 1 : 0;
   fighter.stamina -= cost;
   fighter.attack = duration;
-  fighter.cooldown = duration + .18;
+  fighter.cooldown = duration + (signature === 'hammer' ? .38 : .18);
   fighter.hit = false;
 }
 
@@ -65,7 +65,8 @@ function hit(attacker: FighterState, defender: FighterState) {
     defender.impact = Math.min(1, .22 + damage / 20);
   }
   defender.recoil = attacker.punch === 'left' ? -1 : 1;
-  defender.health = Math.max(0, defender.health - damage * (guarded ? .2 : 1));
+  const damageScale = guarded ? attacker.signature === 'snap' ? 0 : .2 : 1;
+  defender.health = Math.max(0, defender.health - damage * damageScale);
   defender.balance = Math.max(0, defender.balance - damage * (guarded ? .45 : 1.8));
   return guarded ? 'blocked' : 'clean';
 }
@@ -75,6 +76,25 @@ export function updateGrip(holder: FighterState, target: FighterState, intent: b
   holder.grab = intent && holder.gripLock <= 0 && handAvailable && !holder.down && !target.down &&
     !holder.dodge && !target.dodge && !holder.block &&
     holder.stamina > (holder.grab ? 3 : 12) && distance < (holder.grab ? 1.44 : 1.24);
+}
+
+export const sweepWindupDuration = .62;
+
+export function startSweep(actor: FighterState, target: FighterState) {
+  if (actor.sweepWindup > 0 || !actor.grab || actor.stamina < 25 || actor.attack > 0 ||
+    actor.counterCooldown > 0 || actor.down || target.down) return false;
+  actor.sweepWindup = sweepWindupDuration;
+  return true;
+}
+
+export function advanceSweep(actor: FighterState, target: FighterState, dt: number) {
+  if (actor.sweepWindup <= 0) return false;
+  if (!actor.grab || actor.down || target.down || target.dodge) {
+    actor.sweepWindup = 0;
+    return false;
+  }
+  actor.sweepWindup = Math.max(0, actor.sweepWindup - dt);
+  return actor.sweepWindup === 0;
 }
 
 export function pullBalanceLoss(target: FighterState, speed: number) {
@@ -93,6 +113,7 @@ export function clinchCounter(actor: FighterState, rival: FighterState, kind: 'b
   actor.counterCooldown = .80;
   if (kind === 'break') {
     actor.grab = rival.grab = false;
+    actor.sweepWindup = rival.sweepWindup = 0;
     actor.gripLock = rival.gripLock = .62;
     actor.pulled = rival.pulled = 0;
     rival.offBalance = .36;

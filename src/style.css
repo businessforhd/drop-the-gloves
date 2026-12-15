@@ -7,3 +7,9 @@ button:disabled{opacity:.55;cursor:default}
 #grab.holding{border-color:#f0c36a;background:#4b3517;color:#fff1ca}
 #pull{right:23%;bottom:29%;border-color:#f0c36a}
 #careerStyle{color:#c2cfdf;padding-left:2px}
+#signatureTell{position:absolute;z-index:2;top:max(82px,17%);left:50%;transform:translateX(-50%);padding:7px 13px;min-width:175px;text-align:center;background:#0b1424f2;border:1px solid #efc16c;border-radius:6px;pointer-events:none}
+#signatureTell strong,#signatureTell span{display:block}
+#signatureTell strong{color:#ffd78e;font-size:14px}
+#signatureTell span{color:#f4f7ff;font-size:11px;margin:3px 0 6px}
+.tellTrack{background:#ffffff24;height:3px;overflow:hidden}
+.tellTrack i{display:block;background:#ffd78e;height:100%;transform-origin:left}

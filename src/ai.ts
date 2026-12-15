@@ -62,7 +62,7 @@ export class AI {
     f.block = false;
     f.dodge = false;
     if (distance >= 1.44) f.grab = false;
-    if (f.attack > 0 || f.counterPose > 0 || distance >= 1.8) return;
+    if (f.attack > 0 || f.counterPose > 0 || f.sweepWindup > 0 || distance >= 1.8) return;
 
     const canCounter = f.counterCooldown <= 0 && f.stamina >= 14 && distance < 1.44;
     const pullLoss = pullBalanceLoss(player, relativeSpeed);

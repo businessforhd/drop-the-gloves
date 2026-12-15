@@ -1,3 +1,4 @@
+import { createSignatureTell } from './signatureTell';
 import { SkateMotion } from './skateMotion';
 import { Career, opponents, quickOpponent, harborJersey, standardStance } from './career';
 import { FightAudio } from './audio';
@@ -5,7 +6,7 @@ import { FightAudio } from './audio';
 import './style.css';import { Color3 } from '@babylonjs/core/Maths/math.color';
 import { Vector3 } from '@babylonjs/core/Maths/math.vector';
 import { CreateBox } from '@babylonjs/core/Meshes/Builders/boxBuilder';
-import {createRink} from './render';import {Character} from './character';import {setupPhysics,droppedGlove} from './physics';import {Match} from './state';import {Input} from './input';import {AI} from './ai';import {attack,tickCombat,updateGrip,clinchCounter} from './combat';import {hud,menu} from './ui';
+import {createRink} from './render';import {Character} from './character';import {setupPhysics,droppedGlove} from './physics';import {Match} from './state';import {Input} from './input';import {AI} from './ai';import {attack,tickCombat,updateGrip,clinchCounter,advanceSweep,startSweep} from './combat';import {hud,menu} from './ui';
 async function main(){const r=createRink(document.querySelector('canvas')!);await setupPhysics(r.scene,r.ice);const a=new Character(r,'Harbor',new Color3(.08,.3,.7),-.60),b=new Character(r,'Iron',new Color3(.7,.08,.1),.60);for(const x of [-2,2]){const glove=CreateBox('dropped glove',{width:.23,height:.18,depth:.32},r.scene);glove.position.set(x,.7,.7);glove.material=r.mat('glove',new Color3(.08,.1,.15));droppedGlove(r.scene,glove)}a.setIdentity(harborJersey,standardStance);b.setIdentity(quickOpponent.jersey,quickOpponent.stance);const career=new Career(), audio=new FightAudio();
 const careerButton=document.getElementById('career')!;
 const audioButton=document.getElementById('audio')!;
@@ -20,6 +21,7 @@ const syncCareer=()=>{
 };
 audioButton.onclick=()=>{audio.toggle();audioButton.textContent=audio.enabled?'Sound: On':'Sound: Off'};
 syncCareer();
+const showSignatureTell=createSignatureTell();
 let careerFight=false, activeOpponent=quickOpponent;
 const m=new Match(),input=new Input(),ai=new AI();const playerSkates=new SkateMotion(),enemySkates=new SkateMotion();let finish=0,dodgeTime=0,dodgeReady=true,knockoutStarted=false;let paused=false,blockReady=true;const blockButton=document.getElementById("block")!;
 const pullButton=document.getElementById("pull")!;
@@ -48,9 +50,8 @@ const pursuit=m.training?0:ai.skatingIntent(e,p,Math.hypot(dx,dz),activeOpponent
 const gapBefore=Math.max(.01,Math.hypot(dx,dz));
 enemySkates.step(b.root.position,dx/gapBefore*pursuit,dz/gapBefore*pursuit,dt,a.root.position.x+.90,2.5,activeOpponent.pace);
 const distance=Math.hypot(a.root.position.x-b.root.position.x,a.root.position.z-b.root.position.z);
-const applyCounter=(actor:typeof p,rival:typeof e,own:SkateMotion,other:SkateMotion,kind:'break'|'pull',side:number)=>{
+const applyCounter=(actor:typeof p,rival:typeof e,own:SkateMotion,other:SkateMotion,kind:'break'|'pull',side:number,sweep=false)=>{
  const speed=Math.hypot(other.vx-own.vx,other.vz-own.vz);
- const sweep=kind==='pull'&&side===-1&&activeOpponent.style==='clinch'&&actor.stamina>=19;
  if(!clinchCounter(actor,rival,kind,speed,sweep))return;
  const x=dx/gapBefore*side,z=dz/gapBefore*side;
  if(kind==='break'){
@@ -67,7 +68,14 @@ const applyCounter=(actor:typeof p,rival:typeof e,own:SkateMotion,other:SkateMot
 if(counterPressed)applyCounter(p,e,playerSkates,enemySkates,playerCounter,1);
 const relativeSpeed=Math.hypot(playerSkates.vx-enemySkates.vx,playerSkates.vz-enemySkates.vz);
 const enemyCounter=ai.update(e,p,dt,m.training,distance,careerFight?career.stage:1,input.grab,relativeSpeed,activeOpponent.style);
-if(enemyCounter)applyCounter(e,p,enemySkates,playerSkates,enemyCounter,-1);
+updateGrip(e,p,e.grab,distance);
+if(advanceSweep(e,p,dt)){
+ applyCounter(e,p,enemySkates,playerSkates,'pull',-1,true);
+}else if(enemyCounter==='pull'&&activeOpponent.style==='clinch'){
+ startSweep(e,p);
+}else if(enemyCounter){
+ applyCounter(e,p,enemySkates,playerSkates,enemyCounter,-1);
+}
 pullButton.hidden=!(p.grab&&e.grab);
 blockButton.textContent=e.grab?'BREAK':p.grab?'PULL':'BLOCK';
 const {playerLanded,enemyLanded}=tickCombat(p,e,dt,distance);
@@ -95,7 +103,7 @@ for(const fighter of [m.player,m.enemy]){
  fighter.contactTime=Math.max(0,fighter.contactTime-dt);
  fighter.attack=Math.max(0,fighter.attack-dt);
  fighter.counterPose=Math.max(0,fighter.counterPose-dt);
- fighter.grab=false;fighter.tug=fighter.pulled=0;
+ fighter.grab=false;fighter.tug=fighter.pulled=fighter.sweepWindup=0;
 }
 if(!knockoutStarted){
  if(m.player.down)playerSkates.step(a.root.position,0,0,dt,-2.5,2.5,1.35);
@@ -106,6 +114,7 @@ if(careerFight&&result>0){career.win();syncCareer()}
 audio.play(result>0?730:300,.35);
 menu(true,result>0?(careerFight&&career.stage===opponents.length?'Career complete · Champion':e.fellFromClinch?'You win by takedown!':e.down?'You win by knockout!':'You win on points!'):result<0?(p.fellFromClinch?'Opponent wins by takedown':'Opponent wins'):'Draw');document.getElementById('quick')!.textContent='Fight again'}}a.updateJersey(m.player.pulled);b.updateJersey(m.enemy.pulled);a.pose(m.player,b,playerSkates,paused?0:dt);
 b.pose(m.enemy,a,enemySkates,paused?0:dt);
+showSignatureTell(m.enemy,m.active&&!paused&&finish===0);
 if(!paused&&!knockoutStarted&&finish>0&&finish<2.90&&(m.player.down||m.enemy.down)){
  knockoutStarted=true;
  const fall=(fighter:Character,opponent:Character,skates:SkateMotion,trip:boolean)=>{
