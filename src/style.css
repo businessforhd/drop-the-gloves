@@ -6,3 +6,4 @@ button:disabled{opacity:.55;cursor:default}
 .settings-row button{min-width:max-content}
 #grab.holding{border-color:#f0c36a;background:#4b3517;color:#fff1ca}
 #pull{right:23%;bottom:29%;border-color:#f0c36a}
+#careerStyle{color:#c2cfdf;padding-left:2px}

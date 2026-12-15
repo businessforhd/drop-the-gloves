@@ -1,9 +1,23 @@
-export const opponents = [
-  { name: 'ROOKIE' },
-  { name: 'IRON' },
-  { name: 'AVALANCHE' },
-  { name: 'BLACK ICE' },
+export type FightStyle = 'outboxer' | 'pressure' | 'clinch' | 'counter' | 'balanced';
+
+export type Opponent = {
+  name: string;
+  label: string;
+  style: FightStyle;
+  range: number;
+  pace: number;
+};
+
+export const opponents: readonly Opponent[] = [
+  { name: 'ROOKIE', label: 'Outside fighter', style: 'outboxer', range: 1.31, pace: 1.02 },
+  { name: 'IRON', label: 'Pressure puncher', style: 'pressure', range: 1.00, pace: 1.36 },
+  { name: 'AVALANCHE', label: 'Clinch specialist', style: 'clinch', range: .98, pace: 1.24 },
+  { name: 'BLACK ICE', label: 'Counterpuncher', style: 'counter', range: 1.25, pace: 1.18 },
 ];
+
+export const quickOpponent: Opponent = {
+  name: 'IRON', label: 'Balanced', style: 'balanced', range: 1.19, pace: 1.15,
+};
 
 const saveKey = 'dtg-career-v1';
 

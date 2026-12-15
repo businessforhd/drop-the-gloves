@@ -1,3 +1,4 @@
+import type { FightStyle, Opponent } from './career';
 import { attack, pullBalanceLoss, updateGrip } from './combat';
 import type { FighterState } from './state';
 
@@ -10,6 +11,8 @@ export class AI {
   private recentGrabTime = 0;
   private grabReads = 0;
   private punishTime = 0;
+  private counterWindow = 0;
+  private sawContact = false;
 
   reset() {
     this.timer = 0;
@@ -18,13 +21,28 @@ export class AI {
     this.recentGrabTime = 0;
     this.grabReads = 0;
     this.punishTime = 0;
+    this.counterWindow = 0;
+    this.sawContact = false;
+  }
+
+  skatingIntent(f: FighterState, player: FighterState, distance: number, opponent: Opponent) {
+    if (f.attack > 0 || f.block || f.grab || player.grab || f.counterPose > 0) return 0;
+    const range = opponent.style === 'counter' && this.counterWindow > 0 ? 1.04 : opponent.range;
+    const keepsDistance = opponent.style === 'counter' || opponent.style === 'outboxer';
+    const rest = f.stamina < 25 && opponent.style !== 'balanced' ? .17 : 0;
+    const error = distance - range - rest;
+    return Math.max(keepsDistance ? -.65 : 0, Math.min(1, error * 3.8));
   }
 
   update(
     f: FighterState, player: FighterState, dt: number, training: boolean, distance: number,
-    level: number, grabIntent: boolean, relativeSpeed: number,
+    level: number, grabIntent: boolean, relativeSpeed: number, style: FightStyle = "balanced",
   ): Counter | undefined {
     if (training || f.down || player.down) return;
+    this.counterWindow = Math.max(0, this.counterWindow - dt);
+    const recovering = player.attack > 0 && player.hit;
+    if (recovering && !this.sawContact && player.contactTime === 0) this.counterWindow = .52;
+    this.sawContact = recovering;
     const freshGrab = distance < 1.55 && (grabIntent && !this.grabHeld || player.grab && !this.gripLatched);
     this.gripLatched = player.grab;
     this.grabHeld = grabIntent;
@@ -39,7 +57,8 @@ export class AI {
     this.timer -= dt;
     if (freshGrab && predictable) this.timer = Math.min(this.timer, .17 - level * .03);
     if (this.timer > 0) return;
-    this.timer = .22 - level * .035 + Math.random() * (.49 - level * .08);
+    const cadence = style === 'pressure' ? .72 : style === 'outboxer' ? 1.26 : 1;
+    this.timer = cadence * (.22 - level * .035 + Math.random() * (.49 - level * .08));
     f.block = false;
     f.dodge = false;
     if (distance >= 1.44) f.grab = false;
@@ -47,7 +66,7 @@ export class AI {
 
     const canCounter = f.counterCooldown <= 0 && f.stamina >= 14 && distance < 1.44;
     const pullLoss = pullBalanceLoss(player, relativeSpeed);
-    const vulnerable = player.balance <= pullLoss + 11 || player.balance < 57 &&
+    const vulnerable = player.balance <= pullLoss + (style === 'clinch' ? 20 : 11) || player.balance < (style === 'clinch' ? 72 : 57) &&
       (player.attack > 0 || relativeSpeed > .85 || player.offBalance > .34);
     if (canCounter && f.grab && vulnerable && (f.balance > 22 || player.balance <= pullLoss)) {
       return 'pull';
@@ -70,6 +89,12 @@ export class AI {
       return;
     }
 
+    if (f.grab && style === 'clinch' && f.stamina > 22 && f.gripPhase < 3) {
+      if (canCounter && f.gripPhase > .27 && (relativeSpeed > .50 || player.balance < 70)) return 'pull';
+      if (player.attack > 0 || f.gripPhase > .72) attack(f, distance <= 1.23 ? 'upper' : 'jab');
+      return;
+    }
+
     if (f.grab && f.stamina > 24 && f.gripPhase < 2.25) {
       attack(f, distance > 1.23 || Math.random() < .65 ? 'right' : 'upper');
       return;
@@ -77,7 +102,22 @@ export class AI {
     f.grab = false;
 
     const choice = Math.random();
-    if (player.attack > 0 && choice < .28 + level * .12) {
+    if (style === 'counter') {
+      if (player.attack > 0 && !player.hit) {
+        f.block = distance <= 1.39;
+        return;
+      }
+      if (this.counterWindow > 0 && distance <= 1.39 && f.stamina >= 18) {
+        attack(f, distance <= 1.23 ? 'upper' : distance <= 1.32 ? 'right' : 'jab');
+        if (f.attack > 0) this.counterWindow = 0;
+        return;
+      }
+      if (choice < (player.balance < 42 ? .56 : .24) && distance <= 1.39) attack(f, 'jab');
+      return;
+    }
+
+    const defense = style === 'pressure' ? .18 : .28 + level * .12;
+    if (player.attack > 0 && !player.hit && choice < defense) {
       f.dodge = f.stamina > 38 && choice < .09;
       f.block = !f.dodge;
       if (f.dodge) f.stamina -= 12;
@@ -86,6 +126,23 @@ export class AI {
     if (f.stamina < 22) {
       f.block = player.attack > 0;
       return;
+    }
+
+    if (style === 'outboxer') {
+      if (distance <= 1.39 && choice < .72) attack(f, 'jab');
+      return;
+    }
+
+    if (style === 'pressure') {
+      if (distance <= 1.39 && choice < .92) {
+        attack(f, distance > 1.32 || f.stamina < 32 ? 'jab' : distance <= 1.23 && choice < .26 ? 'upper' : 'right');
+      }
+      return;
+    }
+
+    if (style === 'clinch' && distance < 1.24) {
+      updateGrip(f, player, true, distance);
+      if (f.grab) return;
     }
 
     const wantsGrip = (player.block && choice < .48) ||
