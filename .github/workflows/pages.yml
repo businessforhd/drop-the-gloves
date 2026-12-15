@@ -19,6 +19,11 @@ jobs:
         with:
           node-version: '22'
       - run: npm install
+      - name: Fetch licensed animation assets
+        run: |
+          curl -fL --retry 3 https://github.com/Kinemiq/free-game-animations/releases/download/v1.0/KinemIQ_Free_Animations_CC0_GLB.zip -o /tmp/motions.zip
+          echo "64ca5ab4a92c9da079c5e88ca509391b0a58a24ccf2a1307b16e2f0fc6b23ffc  /tmp/motions.zip" | sha256sum -c -
+          python3 scripts/import_motions.py /tmp/motions.zip
       - run: npm run build -- --base=./
       - uses: actions/upload-pages-artifact@v3
         with:
