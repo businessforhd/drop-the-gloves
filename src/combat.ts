@@ -18,6 +18,7 @@ export function attack(fighter: FighterState, punch: Punch) {
 }
 
 function advance(fighter: FighterState, distance: number, dt: number) {
+  fighter.contactTime = Math.max(0, fighter.contactTime - dt);
   fighter.impact = Math.max(0, fighter.impact - dt * 3.8);
   fighter.cooldown = Math.max(0, fighter.cooldown - dt);
   fighter.grab &&= distance < 1.65 && fighter.stamina > 1 && !fighter.block;
@@ -35,6 +36,7 @@ function advance(fighter: FighterState, distance: number, dt: number) {
 
 function hit(attacker: FighterState, defender: FighterState) {
   if (defender.dodge) return false;
+  attacker.contactTime = .12;
   const { damage } = punches[attacker.punch];
   const guarded = defender.block && defender.stamina >= 5;
   if (guarded) defender.stamina = Math.max(0, defender.stamina - damage * .55);

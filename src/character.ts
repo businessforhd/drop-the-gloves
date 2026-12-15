@@ -1,7 +1,8 @@
+import type { SkateMotion } from './skateMotion';
 import { punches } from './combat';
 import {hockeyRagdoll} from './hockeyRagdoll';
 import { TransformNode } from '@babylonjs/core/Meshes/transformNode';
-import { Vector3 } from '@babylonjs/core/Maths/math.vector';
+import { Quaternion, Vector3 } from '@babylonjs/core/Maths/math.vector';
 import { Color3 } from '@babylonjs/core/Maths/math.color';
 import { Mesh } from '@babylonjs/core/Meshes/mesh';
 import { DynamicTexture } from '@babylonjs/core/Materials/Textures/dynamicTexture';
@@ -11,7 +12,7 @@ import { CreateCylinder } from '@babylonjs/core/Meshes/Builders/cylinderBuilder'
 import { CreatePlane } from '@babylonjs/core/Meshes/Builders/planeBuilder';
 import { CreateSphere } from '@babylonjs/core/Meshes/Builders/sphereBuilder';
 import type {Rink} from './render';import type {FighterState} from './state';
-export class Character {root:TransformNode;arms:TransformNode[]=[];elbows:TransformNode[]=[];legs:TransformNode[]=[];private knees:TransformNode[]=[];private skates:TransformNode[]=[];private blades:Mesh[]=[];private rag:ReturnType<typeof hockeyRagdoll>|null=null;knockout(direction:Vector3){if(!this.rag)this.rag=hockeyRagdoll(this.root.getScene(),this.root,this.arms,this.elbows,this.legs,direction)}private phase=0;private previous:Vector3|null=null;meshes:Mesh[]=[];constructor(r:Rink,name:string,color:Color3,x:number){
+export class Character {root:TransformNode;arms:TransformNode[]=[];elbows:TransformNode[]=[];legs:TransformNode[]=[];private knees:TransformNode[]=[];private skates:TransformNode[]=[];private blades:Mesh[]=[];private rag:ReturnType<typeof hockeyRagdoll>|null=null;knockout(direction:Vector3){if(!this.rag)this.rag=hockeyRagdoll(this.root.getScene(),this.root,this.arms,this.elbows,this.legs,direction)}meshes:Mesh[]=[];constructor(r:Rink,name:string,color:Color3,x:number){
 this.root=new TransformNode(name,r.scene);this.root.position.x=x;
 const jersey=r.mat(name+' jersey',color),pants=r.mat(name+' pants',new Color3(.035,.045,.065)),skin=r.mat(name+' skin',new Color3(.66,.43,.31)),steel=r.mat(name+' steel',new Color3(.62,.68,.73)),white=r.mat(name+' trim',new Color3(.86,.89,.91)),dark=r.mat(name+' helmet',color.scale(.48)),hair=r.mat(name+' hair',new Color3(.12,.075,.045));for(const m of [jersey,pants,skin,white,hair])m.specularColor=new Color3(.08,.08,.08);
 const add=(b:Mesh,p:Vector3,m:typeof jersey,parent:TransformNode=this.root)=>{b.position.copyFrom(p);b.parent=parent;b.material=m;r.shadows.addShadowCaster(b);r.mirror.renderList?.push(b);this.meshes.push(b);return b};
@@ -52,22 +53,21 @@ for (const side of [-1, 1]) {
   box('skate lace', v(.106, .015, .022), v(0, .09 - lace * .016, .087 + lace * .035), white, skate);
  }
 const arm=new TransformNode('shoulder',r.scene);arm.parent=this.root;arm.position.set(side*.36,1.49,0);this.arms.push(arm);ell('shoulder pad',v(.31,.29,.34),v(0,-.035,0),jersey,arm);taper('upper sleeve',.29,.24,.21,1,v(0,-.19,0),jersey,arm);ell('elbow pad',v(.22,.23,.24),v(0,-.33,.03),jersey,arm);const elbowStart=this.meshes.length;const sleeve=taper('forearm sleeve',.29,.19,.23,1,v(0,-.33,.17),jersey,arm);sleeve.rotation.x=Math.PI/2;box('sleeve stripe',v(.19,.19,.045),v(0,-.33,.27),white,arm);ell('closed fist',v(.16,.18,.19),v(0,-.33,.36),skin,arm);ell('thumb',v(.075,.10,.12),v(-side*.06,-.29,.36),skin,arm);const elbow=new TransformNode('elbow joint',r.scene);elbow.parent=arm;elbow.position.set(0,-.33,.03);for(const mesh of this.meshes.slice(elbowStart)){mesh.parent=elbow;mesh.position.subtractInPlace(elbow.position)}this.elbows.push(elbow)}
-}resetMotion(){this.rag?.dispose();this.rag=null;this.phase=0;this.previous=null;this.root.rotation.set(0,0,0);this.root.position.y=0}
-pose(f: FighterState, target: Vector3, lean: number, dt: number) {
+}resetMotion(){this.rag?.dispose();this.rag=null;this.root.rotation.set(0,0,0);this.root.position.y=0}
+pose(f: FighterState, target: Vector3, motion: SkateMotion, dt: number) {
  if (this.rag || dt <= 0) return;
  const blend = 1 - Math.exp(-dt * 23);
  const mix = (from: number, to: number) => from + (to - from) * blend;
- const speed = this.previous ? Math.hypot(this.root.position.x - this.previous.x, this.root.position.z - this.previous.z) / dt : 0;
- this.previous = this.root.position.clone();
- this.phase += dt * (3 + Math.min(7, speed * 4));
-
+ const speed = Math.hypot(motion.vx, motion.vz);
+ const glide = Math.min(1, speed / 1.3);
  const { duration, contact } = punches[f.punch];
  const progress = f.attack > 0 ? 1 - f.attack / duration : 0;
  const ease = (value: number) => {
   const x = Math.max(0, Math.min(1, value));
   return x * x * (3 - 2 * x);
  };
- const strike = f.attack > 0 ? ease((progress - contact + .24) / .24) * (1 - ease((progress - contact) / .43)) : 0;
+ const naturalStrike = f.attack > 0 ? ease((progress - contact + .24) / .24) * (1 - ease((progress - contact) / .43)) : 0;
+ const strike = Math.max(naturalStrike, Math.min(1, f.contactTime / .075));
  const load = f.attack > 0 ? ease(progress / .13) * (1 - ease((progress - .13) / (contact - .15))) : 0;
  const strikingArm = f.punch === 'left' || f.punch === 'jab' ? 0 : 1;
  const direction = strikingArm === 0 ? -1 : 1;
@@ -78,9 +78,9 @@ pose(f: FighterState, target: Vector3, lean: number, dt: number) {
  const angle = facing - .16 + direction * (load * .19 - strike * (hook ? .30 : .16));
  const turn = angle - this.root.rotation.y;
  this.root.rotation.y += Math.atan2(Math.sin(turn), Math.cos(turn)) * blend;
- const pitch = .11 + load * (upper ? .13 : .04) + strike * (upper ? -.09 : .055) - f.impact * .20;
+ const pitch = .11 + glide * .09 + motion.brake * .06 + load * (upper ? .13 : .04) + strike * (upper ? -.09 : .055) - f.impact * .20;
  this.root.rotation.x = mix(this.root.rotation.x, pitch);
- this.root.rotation.z = mix(this.root.rotation.z, lean * .06 + f.impact * f.recoil * .13);
+ this.root.rotation.z = mix(this.root.rotation.z, motion.vz * .06 + f.impact * f.recoil * .13);
 
  for (const [i, arm] of this.arms.entries()) {
   const side = i === 0 ? -1 : 1;
@@ -98,15 +98,17 @@ pose(f: FighterState, target: Vector3, lean: number, dt: number) {
   arm.rotation.z = mix(arm.rotation.z, side * (.11 + extension * (hook ? .29 : .04)));
   this.elbows[i].rotation.x = mix(this.elbows[i].rotation.x, elbowPitch);
 
-  const stride = Math.sin(this.phase + i * Math.PI) * Math.min(.18, speed * .13);
-  const flex = f.dodge ? .17 : 0;
+  const push = Math.max(0, Math.sin(motion.phase + i * Math.PI)) * motion.push;
+  const flex = (f.dodge ? .17 : 0) + motion.brake * .18;
   const leg = this.legs[i], knee = this.knees[i], skate = this.skates[i];
-  leg.rotation.x = mix(leg.rotation.x, .30 + stride + flex + (i === 0 ? -.06 : .06));
-  leg.rotation.z = mix(leg.rotation.z, side * .18);
-  leg.rotation.y = mix(leg.rotation.y, side * .15);
-  knee.rotation.x = mix(knee.rotation.x, -.59 - flex);
-  skate.rotation.x = -(this.root.rotation.x + leg.rotation.x + knee.rotation.x);
-  skate.rotation.z = -(this.root.rotation.z + leg.rotation.z);
+  const forward = motion.vx * Math.sin(facing) + motion.vz * Math.cos(facing);
+  const lateral = motion.vx * Math.cos(facing) - motion.vz * Math.sin(facing);
+  leg.rotation.x = mix(leg.rotation.x, .30 + push * .27 * Math.sign(forward) + flex + side * .06);
+  leg.rotation.z = mix(leg.rotation.z, side * (.18 + push * .27 + motion.brake * .12) - lateral * .08);
+  leg.rotation.y = mix(leg.rotation.y, side * (.15 + push * .38) + Math.sign(lateral) * motion.brake * .55);
+  knee.rotation.x = mix(knee.rotation.x, -.59 - flex + push * .26);
+  skate.rotation.x = -(this.root.rotation.x + leg.rotation.x + knee.rotation.x) + push * .15;
+  skate.rotation.z = -(this.root.rotation.z + leg.rotation.z) + side * (push * .15 + motion.brake * .23);
  }
 
  // Set the support runner on the ice after flexing the knees.
@@ -116,5 +118,48 @@ pose(f: FighterState, target: Vector3, lean: number, dt: number) {
   return blade.getBoundingInfo().boundingBox.minimumWorld.y;
  }));
  this.root.position.y += .006 - lowest;
+
+ if (f.contactTime > 0) {
+  const toward = new Vector3(Math.sin(facing), 0, Math.cos(facing));
+  const contactPoint = target.subtract(toward.scale(.29));
+  contactPoint.y += upper ? 1.65 : hook ? 1.51 : 1.56;
+  this.placeFist(strikingArm, contactPoint, Math.min(1, f.contactTime / .075));
+ }
+}
+
+private placeFist(index: number, point: Vector3, weight: number) {
+ const shoulder = this.arms[index], elbow = this.elbows[index];
+ this.root.computeWorldMatrix(true);
+ shoulder.computeWorldMatrix(true);
+ elbow.computeWorldMatrix(true);
+
+ const origin = shoulder.getAbsolutePosition();
+ const fistOffset = new Vector3(0, 0, .33);
+ const currentFist = Vector3.TransformCoordinates(fistOffset, elbow.getWorldMatrix());
+ const wanted = Vector3.Lerp(currentFist, point, weight);
+ const line = wanted.subtract(origin);
+ const length = Math.max(.01, line.length());
+ const axis = line.scale(1 / length);
+ const upperLength = elbow.position.length(), forearmLength = fistOffset.length();
+ const reach = Math.min(length, upperLength + forearmLength - .004);
+ const along = (upperLength ** 2 - forearmLength ** 2 + reach ** 2) / (2 * reach);
+ const bend = elbow.getAbsolutePosition().subtract(origin);
+ bend.subtractInPlace(axis.scale(Vector3.Dot(bend, axis)));
+ if (bend.lengthSquared() < .0001) bend.copyFrom(Vector3.Cross(axis, Vector3.Right()));
+ bend.normalize();
+
+ const elbowPoint = origin.add(axis.scale(along)).add(bend.scale(Math.sqrt(Math.max(0, upperLength ** 2 - along ** 2))));
+ this.aimJoint(shoulder, elbow.position, elbowPoint.subtract(origin));
+ this.aimJoint(elbow, fistOffset, origin.add(axis.scale(reach)).subtract(elbowPoint));
+}
+
+private aimJoint(joint: TransformNode, localAxis: Vector3, worldDirection: Vector3) {
+ joint.computeWorldMatrix(true);
+ const worldAxis = Vector3.TransformNormal(localAxis, joint.getWorldMatrix()).normalize();
+ const turn = Quaternion.FromUnitVectorsToRef(worldAxis, worldDirection.normalize(), new Quaternion());
+ const parent = joint.parent as TransformNode;
+ const worldRotation = turn.multiply(joint.absoluteRotationQuaternion);
+ parent.absoluteRotationQuaternion.conjugate().multiply(worldRotation).toEulerAnglesToRef(joint.rotation);
+ joint.computeWorldMatrix(true);
 }
 }
