@@ -191,3 +191,32 @@ body.in-fight:has(#rematchGoal:not([hidden])) #signatureTell{top:max(124px,26%)}
  .stat{margin-block:2px}
  #rematchGoal{top:max(85px,calc(env(safe-area-inset-top) + 85px))}
 }
+
+/* Low-profile game clock and meters keep heads and skates in the playfield. */
+#hud{width:min(590px,calc(100% - 24px));top:max(7px,env(safe-area-inset-top))}
+.in-fight #hud{grid-template-columns:minmax(0,1fr) 68px minmax(0,1fr)}
+#player,#enemy{display:grid;grid-template-columns:1fr 1fr;column-gap:8px;padding:4px 7px;background:#0b1a2aef}
+.fighter-name,.stat.health{grid-column:1/-1}
+.fighter-name{padding:0;border:0;margin:0 0 1px}
+.fighter-name strong{font-size:clamp(10px,1.6vw,15px)}
+.fighter-name small{font-size:7px}
+.stat{margin:1px 0;grid-template-columns:18px minmax(0,1fr) 16px;gap:3px;font-size:7px}
+.track{height:3px}
+.health .track{height:5px}
+#scoreboard{display:grid;grid-template-columns:minmax(0,1fr) 15px;grid-template-rows:auto 1fr;align-items:center;padding:1px 4px 2px;column-gap:2px}
+#scoreboard small{grid-column:1/-1;margin-top:3px;font-size:6px}
+#clock{font-size:19px;letter-spacing:-.055em}
+#pause{width:15px;height:23px;margin:0;padding:0;font-size:9px}
+#rematchGoal{top:max(58px,calc(env(safe-area-inset-top) + 55px))}
+#signatureTell{top:max(65px,15%)}
+body.in-fight:has(#rematchGoal:not([hidden])) #signatureTell{top:max(83px,20%)}
+@media(max-width:480px){
+ #hud{width:calc(100% - 12px)}
+ .in-fight #hud{grid-template-columns:minmax(0,1fr) 61px minmax(0,1fr)}
+ #player,#enemy{padding-inline:4px;column-gap:4px}
+ .stat{grid-template-columns:13px minmax(0,1fr) 13px;gap:2px;font-size:6px}
+ #clock{font-size:17px}
+ #rematchGoal{max-width:70vw}
+}
+#scoreboard{position:relative}
+#pause::before{content:"";position:absolute;inset:0;cursor:pointer}
