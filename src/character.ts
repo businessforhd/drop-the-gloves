@@ -50,6 +50,10 @@ setIdentity(kit: Jersey, stance: Stance) {
  this.badgeTexture.update();
 }
 
+replayNodes(){
+ return [this.root,this.headPivot,...this.arms,...this.elbows,...this.legs,...this.knees,...this.skates];
+}
+trackRagdoll(enabled:boolean){this.rag?.setTracking(enabled);}
 updateJersey(tension:number){
  this.jerseyFold.setEnabled(tension>0);
  this.jerseyFold.position.z=.16+tension*.065;

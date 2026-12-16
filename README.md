@@ -16,6 +16,10 @@ Hold G or the Grab button near your opponent to clinch. Skate while holding to t
 
 Queue one follow-up while your current punch is moving. When a punch connects, a different punch can start during recovery. Try J, I, U for jab, right hook, and uppercut. Hold G or Grab to throw the same combination with quicker, shorter strikes from the free hand. Career rivals use combinations suited to their style. Repeating the same sequence gives them a chance to read the follow-up and counter.
 
+## Fight recap and highlights
+
+After a competitive bout, open Fight Recap to compare strikes and defensive stats. Watch Highlight plays the strongest exchange or finishing fall in slow motion. Replays stay in the current bout's recap.
+
 ## Career rematches
 
 Open Career Rivals to replay any opponent you've defeated. Rematches use the rival's original style and difficulty and do not advance the career. After winning the championship, the Career button opens the full roster. Each rival has a challenge based on their signature move. The roster shows your best objective progress or fastest successful clear.

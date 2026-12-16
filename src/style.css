@@ -63,3 +63,6 @@ body.in-fight:has(#rematchGoal:not([hidden])) #signatureTell{top:max(109px,25%)}
 #recapMenu tbody th{width:39%;font-weight:600;color:#dbe6f2}
 #openRecap{border-color:#83c5ff;color:#c4e2ff}
 @media(max-height:430px){#openRecap,#retryRematch{padding-block:6px}}
+#highlightOverlay{position:absolute;inset:14px 16px auto;display:flex;align-items:center;justify-content:space-between;pointer-events:none}
+#highlightTitle{padding:8px 12px;color:#ffd78e;background:#0b1424f2;border:1px solid #efc16c;border-radius:6px;text-transform:uppercase}
+#stopHighlight{pointer-events:auto;padding:8px 12px}

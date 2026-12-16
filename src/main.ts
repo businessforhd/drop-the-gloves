@@ -1,3 +1,4 @@
+import { FightHighlight } from './fightHighlight';
 import { FightRecap } from './fightRecap';
 import { IceSpray } from './iceSpray';
 import { RingsideCamera } from './ringsideCamera';
@@ -14,7 +15,7 @@ import { Vector3 } from '@babylonjs/core/Maths/math.vector';
 import { CreateSphere } from '@babylonjs/core/Meshes/Builders/sphereBuilder';
 import { CreateBox } from '@babylonjs/core/Meshes/Builders/boxBuilder';
 import {createRink} from './render';import {Character} from './character';import {setupPhysics,droppedGlove} from './physics';import {Match} from './state';import {Input} from './input';import {AI} from './ai';import {PunchBuffer,tickCombat,updateGrip,clinchCounter,advanceSweep,startSweep} from './combat';import {hud,menu} from './ui';
-async function main(){const r=createRink(document.querySelector('canvas')!);await setupPhysics(r.scene,r.ice);const a=new Character(r,'Harbor',new Color3(.08,.3,.7),-.60),b=new Character(r,'Iron',new Color3(.7,.08,.1),.60);const spray=new IceSpray(r), ringside=new RingsideCamera(r.camera);
+async function main(){const r=createRink(document.querySelector('canvas')!);await setupPhysics(r.scene,r.ice);const a=new Character(r,'Harbor',new Color3(.08,.3,.7),-.60),b=new Character(r,'Iron',new Color3(.7,.08,.1),.60);const spray=new IceSpray(r), ringside=new RingsideCamera(r.camera), highlight=new FightHighlight(r,[a,b]);
 let playerBrake=0,enemyBrake=0;
 for(const side of [-1,1]){
  const glove=CreateBox('glove physics',{width:.27,height:.15,depth:.31},r.scene);
@@ -54,9 +55,23 @@ const rematchResult=document.getElementById('rematchResult')!;
 const recapButton=document.getElementById('openRecap')!;
 const recapMenu=document.getElementById('recapMenu')!;
 const recapBack=document.getElementById('recapBack')!;
+const watchHighlight=document.getElementById('watchHighlight')!;
+const highlightOverlay=document.getElementById('highlightOverlay')!;
+const highlightTitle=document.getElementById('highlightTitle')!;
+const stopHighlight=document.getElementById('stopHighlight')!;
+const closeHighlight=()=>{
+ highlight.stop();highlightOverlay.hidden=true;recapMenu.hidden=false;watchHighlight.focus();
+};
+stopHighlight.onclick=closeHighlight;
+watchHighlight.onclick=()=>{
+ const title=highlight.start([m.player.pulled,m.enemy.pulled]);
+ if(!title)return;
+ spray.reset();ringside.reset();recapMenu.hidden=true;highlightTitle.textContent=title;
+ highlightOverlay.hidden=false;stopHighlight.focus();
+};
 let recap=new FightRecap();
 recapButton.onclick=()=>{
- menu(false);document.body.classList.remove('in-fight');recapMenu.hidden=false;recapBack.focus();
+ menu(false);document.body.classList.remove('in-fight');recapMenu.hidden=false;watchHighlight.hidden=!highlight.available;recapBack.focus();
 };
 recapBack.onclick=()=>{recapMenu.hidden=true;menu(true);recapButton.focus();};
 const retryRematch=document.getElementById('retryRematch')!;
@@ -125,7 +140,7 @@ const m=new Match(),input=new Input(),ai=new AI(),punchBuffer=new PunchBuffer();
 const pullButton=document.getElementById("pull")!;
 pullButton.onpointerdown=event=>{event.preventDefault();input.counter=true;};const pauseMenu=document.getElementById("pauseMenu")!;const setPaused=(value:boolean)=>{paused=value;r.scene.physicsEnabled=!value;pauseMenu.hidden=!value;document.body.classList.toggle("paused",value);input.x=input.y=0;input.grab=input.block=input.counter=false;blockReady=true;pullButton.hidden=true;blockButton.textContent="BLOCK";input.pending=null;punchBuffer.reset();};const resetBout=(training:boolean)=>{
  m.reset(training);
- recap=new FightRecap();recapButton.hidden=recapMenu.hidden=true;
+ recap=new FightRecap();highlight.reset();recapButton.hidden=recapMenu.hidden=highlightOverlay.hidden=true;
  m.opponent=activeOpponent.name;
  playerSkates.reset();enemySkates.reset();spray.reset();ringside.reset();playerBrake=enemyBrake=0;
  finish=dodgeTime=0;dodgeReady=Math.abs(input.y)<=.75;knockoutStarted=false;
@@ -198,6 +213,14 @@ document.getElementById('startDrill')!.onclick=()=>{
 };
 replayButton.onclick=()=>start(true,false,drillIndex);
 document.getElementById('changeDrill')!.onclick=openTraining;document.getElementById('pause')!.onclick=()=>{if(m.active)setPaused(true)};document.getElementById('resume')!.onclick=()=>setPaused(false);document.getElementById('restart')!.onclick=()=>start(m.training,careerFight,drillIndex,rematchIndex);document.getElementById('exit')!.onclick=()=>{m.active=false;setPaused(false);clearDrill();rematchResult.hidden=retryRematch.hidden=recapButton.hidden=true;menu(true,'One rink. Two enforcers.');document.getElementById('quick')!.textContent='QUICK FIGHT'};let dynamic=true;try{dynamic=localStorage.getItem('dtg-camera')!=='classic'}catch{}const cameraButtons=['cameraMode','pauseCamera'];const syncCamera=()=>{for(const id of cameraButtons)document.getElementById(id)!.textContent='Camera: '+(dynamic?'Dynamic':'Classic')};for(const id of cameraButtons)document.getElementById(id)!.onclick=()=>{dynamic=!dynamic;try{localStorage.setItem('dtg-camera',dynamic?'dynamic':'classic')}catch{}syncCamera()};syncCamera();let high=false;r.setHighQuality(false);document.getElementById('quality')!.onclick=()=>{high=!high;r.engine.setHardwareScalingLevel(high?1:Math.max(1,devicePixelRatio));r.setHighQuality(high);document.getElementById('quality')!.textContent='Graphics: '+(high?'High':'Low')};window.addEventListener('resize',()=>r.engine.resize());let ui=0;r.engine.runRenderLoop(()=>{const dt=Math.min(.05,r.engine.getDeltaTime()/1000);
+if(highlight.playing){
+ if(highlight.update(dt)){
+  ringside.update(a.root.position,b.root.position,r.engine.getRenderWidth()/Math.max(1,r.engine.getRenderHeight()),dt,true,true,false,highlight.falling);
+ }else closeHighlight();
+ r.scene.render();
+ return;
+}
+
 if(!paused&&session?.tick(dt)){
  if(session.complete)showSessionSummary(session);
  else startAttempt();
@@ -261,7 +284,12 @@ pullButton.hidden=!(p.grab&&e.grab);
 blockButton.textContent=e.grab?'BREAK':p.grab?'PULL':'BLOCK';
 const enemyHadContact=e.hit,playerHadContact=p.hit;
 const {playerLanded,enemyLanded}=tickCombat(p,e,dt,distance);
-if(!m.training)recap.record(p,e,distance,!playerHadContact&&p.hit,!enemyHadContact&&e.hit,playerLanded,enemyLanded,brokeGrip,enemyBrokeGrip);
+if(!m.training){
+ recap.record(p,e,distance,!playerHadContact&&p.hit,!enemyHadContact&&e.hit,playerLanded,enemyLanded,brokeGrip,enemyBrokeGrip);
+ if(p.down||e.down)highlight.mark(p.fellFromClinch||e.fellFromClinch?'Takedown replay':'Knockout replay',3);
+ else if(playerLanded==='clean'||enemyLanded==='clean')highlight.mark('Impact replay',1+Math.max(p.impact,e.impact));
+ else if(brokeGrip||enemyBrokeGrip)highlight.mark('Grip break replay',.7);
+}
 if(rematchChallenge){
  if(brokeGrip&&sweepWasActive)rematchChallenge.note('sweepBreak');
  if(!enemyHadContact&&e.hit){
@@ -337,7 +365,7 @@ if(!paused){
  ringside.update(a.root.position,b.root.position,aspect,dt,dynamic,m.active,
   m.player.attack>0||m.enemy.attack>0,m.player.down||m.enemy.down);
 }
-ui+=dt;if(ui>.1){hud(m);ui=0}r.scene.render()})}main().catch(e=>{console.error(e);menu(true,'Initialization failed: '+String(e))});if (import.meta.env.PROD && 'serviceWorker' in navigator) {
+ui+=dt;if(ui>.1){hud(m);ui=0}r.scene.render();if(m.active&&!paused&&!m.training)highlight.record(dt,[m.player.pulled,m.enemy.pulled]);})}main().catch(e=>{console.error(e);menu(true,'Initialization failed: '+String(e))});if (import.meta.env.PROD && 'serviceWorker' in navigator) {
   window.addEventListener('load', () => {
     void navigator.serviceWorker.register(new URL('offline.js', document.baseURI)).catch(error => {
       console.warn('Offline installation failed', error);

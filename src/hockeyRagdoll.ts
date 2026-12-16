@@ -17,6 +17,7 @@ export function hockeyRagdoll(scene:Scene,root:TransformNode,arms:TransformNode[
   p.agg.body.setLinearVelocity(velocity.add(spin));
   p.agg.body.setAngularVelocity(angularVelocity);
  }
- const observer=scene.onBeforeRenderObservable.add(()=>{for(const p of parts){const q=p.proxy.rotationQuaternion!;const origin=p.proxy.position.subtract(Vector3.TransformCoordinates(p.offset, p.proxy.computeWorldMatrix(true)).subtract(p.proxy.position));const parent=p.node.parent instanceof TransformNode?p.node.parent:null;p.node.rotationQuaternion=parent?parent.absoluteRotationQuaternion.conjugate().multiply(q):q.clone();p.node.setAbsolutePosition(origin);p.node.computeWorldMatrix(true)}});
- return {dispose(){scene.onBeforeRenderObservable.remove(observer);for(const j of joints)j.dispose();for(const p of parts){p.agg.dispose();p.proxy.dispose();p.node.position.copyFrom(p.originalPosition);p.node.rotationQuaternion=p.originalQuaternion;p.node.rotation.copyFrom(p.originalRotation)}}};
+ let tracking=true;
+ const observer=scene.onBeforeRenderObservable.add(()=>{if(!tracking)return;for(const p of parts){const q=p.proxy.rotationQuaternion!;const origin=p.proxy.position.subtract(Vector3.TransformCoordinates(p.offset, p.proxy.computeWorldMatrix(true)).subtract(p.proxy.position));const parent=p.node.parent instanceof TransformNode?p.node.parent:null;p.node.rotationQuaternion=parent?parent.absoluteRotationQuaternion.conjugate().multiply(q):q.clone();p.node.setAbsolutePosition(origin);p.node.computeWorldMatrix(true)}});
+ return {setTracking(enabled:boolean){tracking=enabled;},dispose(){scene.onBeforeRenderObservable.remove(observer);for(const j of joints)j.dispose();for(const p of parts){p.agg.dispose();p.proxy.dispose();p.node.position.copyFrom(p.originalPosition);p.node.rotationQuaternion=p.originalQuaternion;p.node.rotation.copyFrom(p.originalRotation)}}};
 }
