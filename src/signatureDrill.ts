@@ -47,7 +47,7 @@ export function formatDrillProgress(progress: Progress) {
   const first = progress.completed - progress.recent.length + 1;
   return progress.recent.slice(-3).map((entry, index, shown) => {
     const number = first + progress.recent.length - shown.length + index;
-    return 'Session '+number+' � '+rate(entry.onTime,entry.strikes)+'% on time � '+rate(entry.reads,entry.feints)+'% feints read � Tempo '+entry.tier;
+    return 'Session '+number+' · '+rate(entry.onTime,entry.strikes)+'% on time · '+rate(entry.reads,entry.feints)+'% feints read · Tempo '+entry.tier;
   }).join('\n');
 }
 
@@ -65,10 +65,10 @@ const moveForStyle: Partial<Record<FightStyle, SignatureMove>> = {
   outboxer: 'snap', pressure: 'hammer', clinch: 'sweep', counter: 'cold',
 };
 const moves: Record<Move, { control: keyof Controls; prompt: string; success: string }> = {
-  snap: { control: 'block', prompt: 'Hold Block (L) through impact.', success: 'Your guard was up when the jab landed.' },
-  hammer: { control: 'dodge', prompt: 'Dodge late with W/S or a sharp vertical stick move.', success: 'The hook passed during your dodge.' },
+  snap: { control: 'block', prompt: 'Hold both sides or L through impact.', success: 'Your guard was up when the jab landed.' },
+  hammer: { control: 'dodge', prompt: 'Dodge late with W/S or a downward swipe.', success: 'The hook passed during your dodge.' },
   sweep: { control: 'break', prompt: 'Tap Break (L) after the sweep tell starts.', success: 'You broke the grip before the sweep.' },
-  cold: { control: 'retreat', prompt: 'Skate backward (A or stick left) as the tell starts.', success: 'You were out of uppercut range at impact.' },
+  cold: { control: 'retreat', prompt: 'Skate back with A or swipe down as the tell starts.', success: 'You were out of uppercut range at impact.' },
   jab: { control: 'block', prompt: 'Read the quick extension and block or dodge.', success: 'You defended the regular jab.' },
   right: { control: 'block', prompt: 'Read the rear shoulder and block or dodge.', success: 'You defended the regular hook.' },
 };
@@ -163,8 +163,8 @@ export class AdvancedSession {
       if (result.grade !== 'On time') trouble.set(result.move, (trouble.get(result.move) ?? 0) + 1);
     }
     const targets = [...trouble.entries()].sort((a, b) => b[1] - a[1]).slice(0, 2);
-    const advice = targets.map(([move]) => moveNames[move] + ' — ' + practice[move]);
-    if (bites > 0) advice.push('Feints — Watch for the follow-through before you commit to a dodge or grip break.');
+    const advice = targets.map(([move]) => moveNames[move] + ' â€” ' + practice[move]);
+    if (bites > 0) advice.push('Feints â€” Watch for the follow-through before you commit to a dodge or grip break.');
     if (!advice.length) advice.push('Try another rival to practice a different signature windup.');
     if (this.complete && !this.saved) {
       this.saved = true;
@@ -178,8 +178,8 @@ export class AdvancedSession {
     }
     return {
       history: formatDrillProgress(this.progress),
-      timing: onTime+' / '+strikes.length+' on time · '+early+' early · '+late+' late · '+missed+' missed',
-      feints: reads+' / '+feints.length+' feints read · '+bites+(bites === 1 ? ' bite' : ' bites'),
+      timing: onTime+' / '+strikes.length+' on time Â· '+early+' early Â· '+late+' late Â· '+missed+' missed',
+      feints: reads+' / '+feints.length+' feints read Â· '+bites+(bites === 1 ? ' bite' : ' bites'),
       advice,
     };
   }
@@ -259,7 +259,7 @@ export class SignatureDrill {
     this.previousInput = input;
   }
 
-  observeOutcome(enemy: FighterState, landed: false | 'blocked' | 'clean', brokeGrip: boolean, swept: boolean, distance: number) {
+  observeOutcome(enemy: FighterState, landed: false | 'blocked' | 'clean', brokeGrip: boolean, swept: boolean, distance: number, dodging: boolean) {
     if (this.finished) return;
     if (this.feint) {
       if (brokeGrip || this.releaseAt !== null && this.elapsed - this.releaseAt >= .23) {
@@ -293,7 +293,7 @@ export class SignatureDrill {
     if (this.move !== 'sweep' && !enemy.hit) return;
     this.impactTime = this.elapsed;
     const success = this.move === 'snap' ? landed === 'blocked' :
-      this.move === 'hammer' ? !landed && distance <= strikeStats(enemy).reach :
+      this.move === 'hammer' ? !landed && dodging :
       this.move === 'cold' ? !landed && distance > strikeStats(enemy).reach :
       this.move !== 'sweep' && (landed === 'blocked' || !landed && this.attemptTime !== null);
     if (success) {

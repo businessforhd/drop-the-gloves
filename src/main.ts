@@ -162,14 +162,18 @@ const showSessionSummary=(finished:AdvancedSession)=>{
  replayButton.focus();
 };
 const hud=createHud();
-const m=new Match(),input=new Input(),ai=new AI(),punchBuffer=new PunchBuffer();const playerSkates=new SkateMotion(),enemySkates=new SkateMotion();let finish=0,dodgeTime=0,dodgeReady=true,knockoutStarted=false;let paused=false,blockReady=true;const blockButton=document.getElementById("block")!;
+const m=new Match(),input=new Input(),ai=new AI(),punchBuffer=new PunchBuffer();const playerSkates=new SkateMotion(),enemySkates=new SkateMotion();let finish=0,dodgeTime=0,touchRetreat=0,dodgeReady=true,knockoutStarted=false;let paused=false,blockReady=true;const blockButton=document.getElementById("block")!;
 const pullButton=document.getElementById("pull")!;
-pullButton.onpointerdown=event=>{event.preventDefault();input.counter=true;};const pauseMenu=document.getElementById("pauseMenu")!;const setPaused=(value:boolean)=>{paused=value;r.scene.physicsEnabled=!value;pauseMenu.hidden=!value;document.body.classList.toggle("paused",value);input.reset();blockReady=true;pullButton.hidden=true;blockButton.textContent="BLOCK";input.pending=null;punchBuffer.reset();};const resetBout=(training:boolean)=>{
+const grabButton=document.getElementById("grab")!;
+const controls=document.getElementById("controls")!;
+blockButton.onclick=()=>{input.breakRequested=true;};
+pullButton.onclick=()=>{input.counter=true;};
+const pauseMenu=document.getElementById("pauseMenu")!;const setPaused=(value:boolean)=>{paused=value;r.scene.physicsEnabled=!value;pauseMenu.hidden=!value;document.body.classList.toggle("paused",value);input.reset();blockReady=true;pullButton.hidden=blockButton.hidden=true;input.pending=null;punchBuffer.reset();};const resetBout=(training:boolean)=>{
  m.reset(training);
  recap=new FightRecap();highlight.reset();recapButton.hidden=recapMenu.hidden=highlightOverlay.hidden=true;
  m.opponent=activeOpponent.name;
  playerSkates.reset();enemySkates.reset();spray.reset();ringside.reset();playerBrake=enemyBrake=0;
- finish=dodgeTime=0;dodgeReady=Math.abs(input.y)<=.75;knockoutStarted=false;
+ finish=dodgeTime=touchRetreat=0;dodgeReady=Math.abs(input.y)<=.75;knockoutStarted=false;
  a.resetMotion();b.resetMotion();ai.reset();
  a.root.position.set(-.60,0,0);b.root.position.set(.60,0,0);
  input.pending=null;input.counter=false;punchBuffer.reset();
@@ -253,26 +257,34 @@ if(!paused&&session?.tick(dt)){
  if(session.complete)showSessionSummary(session);
  else startAttempt();
 }
-if(m.active&&!paused&&finish===0){const p=m.player,e=m.enemy;drill?.prepare(p,e,dt);const dodgeInput=Math.abs(input.y)>.75;
+if(m.active&&!paused&&finish===0){const p=m.player,e=m.enemy;drill?.prepare(p,e,dt);
+const touchedEvade=input.evade;input.evade=false;
+const dodgeInput=Math.abs(input.y)>.75||touchedEvade;
 if(!dodgeInput)dodgeReady=true;
-dodgeTime=Math.max(0,dodgeTime-dt);
+dodgeTime=Math.max(0,dodgeTime-dt);touchRetreat=Math.max(0,touchRetreat-dt);
 if(dodgeInput&&dodgeReady&&!input.grab&&!input.block&&!p.attack&&p.stamina>=15){
-  dodgeTime=.24;dodgeReady=false;p.stamina-=15;
+  dodgeTime=.24;dodgeReady=false;p.stamina-=15;if(touchedEvade)touchRetreat=.44;
 }
 p.dodge=dodgeTime>0;
-const clinched=p.grab||e.grab;
+const ownGripHeld=p.grab;
+const clinched=ownGripHeld||e.grab;
 const blockEdge=input.block&&blockReady;
 blockReady=!input.block;
 p.block=input.block&&!clinched&&!p.attack&&!p.dodge&&p.stamina>=5;
 const initialGap=Math.hypot(a.root.position.x-b.root.position.x,a.root.position.z-b.root.position.z);
 updateGrip(p,e,input.grab,initialGap);
-const counterPressed=input.counter||blockEdge&&clinched;
-const playerCounter=input.counter&&p.grab?'pull':e.grab?'break':'pull';
-input.counter=false;
-punchBuffer.step(p,input.pending,counterPressed||input.block||!!drill,dt);
-input.pending=null;
+const counterPressed=input.counter||input.breakRequested||blockEdge&&clinched;
+const playerCounter=input.breakRequested?'break':input.counter&&p.grab?'pull':e.grab?'break':'pull';
+input.counter=input.breakRequested=false;
+punchBuffer.step(p,input.pending,counterPressed||input.block||!!drill,dt,input.pendingArm);
+input.pending=input.pendingArm=null;
 const steer=p.attack?.35:p.grab||e.grab?.68:p.block?.55:1;
-playerSkates.step(a.root.position,input.x*steer,-input.y*steer,dt,-2.5,b.root.position.x-skateClearance(a.root.position.z,b.root.position.z),1.65);
+const auto=input.automatic&&input.x===0&&input.y===0;
+const closeGap=p.grab||e.grab?.94:1.075;
+const autoApproach=Math.min(1,Math.max(0,(initialGap-closeGap)*4));
+const skateX=touchRetreat>0?-1:auto?autoApproach:input.x;
+const skateZ=auto&&touchRetreat<=0?Math.max(-.55,Math.min(.55,(b.root.position.z-a.root.position.z)*2)):-input.y;
+playerSkates.step(a.root.position,skateX*steer,skateZ*steer,dt,-2.5,b.root.position.x-skateClearance(a.root.position.z,b.root.position.z),1.65);
 const dx=a.root.position.x-b.root.position.x,dz=a.root.position.z-b.root.position.z;
 const pursuit=m.training?0:ai.skatingIntent(e,p,Math.hypot(dx,dz),activeOpponent);
 const gapBefore=Math.max(.01,Math.hypot(dx,dz));
@@ -294,7 +306,7 @@ const applyCounter=(actor:typeof p,rival:typeof e,own:SkateMotion,other:SkateMot
  audio.play(kind==='break'?155:83,.11);
  return true;
 };
-drill?.observeInput({block:input.block,dodge:dodgeInput,retreat:input.x<-.35,break:blockEdge||counterPressed});
+drill?.observeInput({block:input.block,dodge:dodgeInput,retreat:skateX<-.35,break:blockEdge||counterPressed});
 const sweepWasActive=e.sweepWindup>0;
 const brokeGrip=counterPressed&&applyCounter(p,e,playerSkates,enemySkates,playerCounter,1)&&playerCounter==='break';
 const relativeSpeed=Math.hypot(playerSkates.vx-enemySkates.vx,playerSkates.vz-enemySkates.vz);
@@ -308,8 +320,8 @@ if(advanceSweep(e,p,dt)){
 }else if(enemyCounter){
  enemyBrokeGrip=applyCounter(e,p,enemySkates,playerSkates,enemyCounter,-1)&&enemyCounter==='break';
 }
-pullButton.hidden=!(p.grab&&e.grab);
-blockButton.textContent=e.grab?'BREAK':p.grab?'PULL':'BLOCK';
+pullButton.hidden=!p.grab;
+blockButton.hidden=!e.grab;
 const enemyHadContact=e.hit,playerHadContact=p.hit;
 const {playerLanded,enemyLanded}=tickCombat(p,e,dt,distance);
 if(!m.training){
@@ -323,13 +335,13 @@ if(rematchChallenge){
  if(!enemyHadContact&&e.hit){
   if(e.signature==='snap'&&enemyLanded==='blocked')rematchChallenge.note('snapBlock');
   if(e.signature==='hammer'&&p.dodge&&distance<=strikeStats(e).reach)rematchChallenge.note('hammerDodge');
-  if(e.signature==='cold'&&distance>strikeStats(e).reach&&input.x<-.35)rematchChallenge.note('coldWhiff');
+  if(e.signature==='cold'&&distance>strikeStats(e).reach&&skateX<-.35)rematchChallenge.note('coldWhiff');
  }
  const objective=rematchChallenge.details.verb+' · '+rematchChallenge.progress();
  if(rematchGoal.textContent!==objective)rematchGoal.textContent=objective;
 }
-drill?.observeOutcome(e,enemyLanded,brokeGrip,swept,distance);
-if(p.down||e.down){pullButton.hidden=true;blockButton.textContent="BLOCK";}
+drill?.observeOutcome(e,enemyLanded,brokeGrip,swept,distance,p.dodge);
+if(p.down||e.down){pullButton.hidden=blockButton.hidden=true;}
 const impactX=distance>0?(a.root.position.x-b.root.position.x)/distance:-1;
 const impactZ=distance>0?(a.root.position.z-b.root.position.z)/distance:0;
 playerBrake=spray.brake(a.root.position,playerSkates,playerBrake);
@@ -347,7 +359,11 @@ if(p.grab||e.grab){
  enemySkates.vx+=impactX*pull-impactZ*twist;
  enemySkates.vz+=impactZ*pull+impactX*twist;
 }
-document.getElementById('grab')!.classList.toggle('holding',p.grab);
+if(!p.grab&&(ownGripHeld||p.gripLock>0))input.releaseLatch();
+grabButton.classList.toggle('holding',p.grab);
+const grabLabel=input.latched?'RELEASE':'GRAB';
+if(grabButton.textContent!==grabLabel)grabButton.textContent=grabLabel;
+controls.classList.toggle('one-hand',p.grab||e.grab);
 if(playerLanded==='clean'){
  enemySkates.vx-=impactX*e.impact*.95;enemySkates.vz-=impactZ*e.impact*.95;
 }

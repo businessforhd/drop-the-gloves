@@ -1,7 +1,8 @@
 import type { Punch } from './state';
 
 const punches: Record<string, Punch> = { j:'jab', k:'left', i:'right', u:'upper' };
-const clamp = (value: number) => Math.max(-1,Math.min(1,value));
+type Hand = 0 | 1;
+type Finger = { id:number; x:number; y:number; consumed:boolean };
 
 export class Input {
   x=0;
@@ -9,84 +10,73 @@ export class Input {
   grab=false;
   block=false;
   counter=false;
+  breakRequested=false;
+  evade=false;
   pending: Punch | null=null;
+  pendingArm: Hand | null=null;
+  automatic=matchMedia('(pointer: coarse)').matches;
+  latched=false;
   private keys=new Set<string>();
-  private stickId: number | null=null;
-  private strikeId: number | null=null;
-  private held = {grab:null as number|null, block:null as number|null};
-  private touchX=0;
-  private touchY=0;
-  private knob: HTMLElement;
+  private fingers: [Finger|null,Finger|null]=[null,null];
 
   constructor(){
-    const stick=document.querySelector<HTMLElement>('#stick')!;
-    this.knob=stick.querySelector('i')!;
-    let centerX=0,centerY=0,travel=1;
-    const move=(event:PointerEvent)=>{
-      if(event.pointerId!==this.stickId)return;
-      this.touchX=clamp((event.clientX-centerX)/travel);
-      this.touchY=clamp((event.clientY-centerY)/travel);
-      this.knob.style.transform='translate('+this.touchX*travel+'px,'+this.touchY*travel+'px)';
+    const controls=document.getElementById('controls')!;
+    const zones=[document.getElementById('leftHand')!,document.getElementById('rightHand')!] as const;
+    const refresh=()=>{
       this.sync();
+      controls.classList.toggle('two-hand-guard',!!this.fingers[0]&&!!this.fingers[1]);
+      zones.forEach((zone,i)=>zone.classList.toggle('held',this.fingers[i]!==null));
     };
-    stick.onpointerdown=event=>{
-      if(this.stickId!==null||!this.active())return;
-      event.preventDefault();
-      const rect=stick.getBoundingClientRect();
-      centerX=rect.left+rect.width*.5;
-      centerY=rect.top+rect.height*.5;
-      travel=Math.max(16,(rect.width-this.knob.offsetWidth)*.5-4);
-      this.stickId=event.pointerId;
-      stick.setPointerCapture(event.pointerId);
-      move(event);
-    };
-    stick.onpointermove=move;
-    stick.onpointerup=stick.onpointercancel=stick.onlostpointercapture=event=>{
-      if(event.pointerId!==this.stickId)return;
-      this.stickId=null;
-      this.touchX=this.touchY=0;
-      this.knob.style.transform='';
-      this.sync();
-    };
-
-    const strike=document.querySelector<HTMLElement>('#strike')!;
-    let startX=0,startY=0,swipe=25;
-    strike.onpointerdown=event=>{
-      if(this.strikeId!==null||!this.active())return;
-      event.preventDefault();
-      this.strikeId=event.pointerId;
-      startX=event.clientX;
-      startY=event.clientY;
-      swipe=Math.max(17,strike.clientWidth*.24);
-      strike.setPointerCapture(event.pointerId);
-    };
-    strike.onpointerup=event=>{
-      if(event.pointerId!==this.strikeId)return;
-      this.strikeId=null;
-      if(!this.active())return;
-      const dx=event.clientX-startX,dy=event.clientY-startY;
-      this.pending=dy < -swipe && Math.abs(dy)>Math.abs(dx) ? 'upper' :
-        dx > swipe ? 'right' : dx < -swipe ? 'left' : 'jab';
-    };
-    strike.onpointercancel=strike.onlostpointercapture=event=>{
-      if(event.pointerId===this.strikeId)this.strikeId=null;
-    };
-
-    for(const key of ['grab','block'] as const){
-      const button=document.getElementById(key)!;
-      button.onpointerdown=event=>{
-        if(this.held[key]!==null||!this.active())return;
+    zones.forEach((zone,index)=>{
+      const hand=index as Hand;
+      zone.onpointerdown=event=>{
+        if(this.fingers[hand]||!this.active())return;
         event.preventDefault();
-        this.held[key]=event.pointerId;
-        button.setPointerCapture(event.pointerId);
-        this.sync();
+        if(event.pointerType==='touch')this.automatic=true;
+        this.fingers[hand]={id:event.pointerId,x:event.clientX,y:event.clientY,consumed:false};
+        zone.setPointerCapture(event.pointerId);
+        const left=this.fingers[0],right=this.fingers[1];
+        if(left&&right){
+          left.consumed=right.consumed=true;
+          this.pending=null;this.pendingArm=null;
+        }
+        refresh();
       };
-      button.onpointerup=button.onpointercancel=button.onlostpointercapture=event=>{
-        if(event.pointerId!==this.held[key])return;
-        this.held[key]=null;
-        this.sync();
+      zone.onpointermove=event=>{
+        const finger=this.fingers[hand];
+        if(!finger||finger.id!==event.pointerId||finger.consumed||!this.active())return;
+        const dx=event.clientX-finger.x,dy=event.clientY-finger.y;
+        if(dy>22&&dy>Math.abs(dx)){
+          finger.consumed=true;
+          this.evade=true;
+        }
       };
-    }
+      zone.onpointerup=event=>{
+        const finger=this.fingers[hand];
+        if(!finger||finger.id!==event.pointerId)return;
+        this.fingers[hand]=null;
+        if(!finger.consumed&&this.active()){
+          const dx=event.clientX-finger.x,dy=event.clientY-finger.y;
+          const threshold=22;
+          if(dy>threshold&&dy>Math.abs(dx))this.evade=true;
+          else {
+            this.pending=dy < -threshold&&-dy>Math.abs(dx)?'upper':
+              Math.abs(dx)>threshold?(hand===0?'left':'right'):'jab';
+            this.pendingArm=hand;
+          }
+        }
+        refresh();
+      };
+      zone.onpointercancel=zone.onlostpointercapture=event=>{
+        if(this.fingers[hand]?.id!==event.pointerId)return;
+        this.fingers[hand]=null;refresh();
+      };
+    });
+    document.getElementById('grab')!.onclick=()=>{
+      if(!this.active())return;
+      this.latched=!this.latched;
+      this.sync();
+    };
     window.addEventListener('keydown',event=>{
       if(!this.active())return;
       const key=event.key.toLowerCase();
@@ -99,25 +89,29 @@ export class Input {
         this.keys.add(key);
         this.sync();
       }
-      if(Object.prototype.hasOwnProperty.call(punches,key)&&!event.repeat)this.pending=punches[key];
+      if(Object.prototype.hasOwnProperty.call(punches,key)&&!event.repeat){
+        this.pending=punches[key];this.pendingArm=null;
+      }
     });
     window.addEventListener('keyup',event=>{
       if(this.keys.delete(event.key.toLowerCase()))this.sync();
     });
+    this.clearPointers=refresh;
     window.addEventListener('blur',()=>this.reset());
-    document.addEventListener('visibilitychange',()=>{
-      if(document.hidden)this.reset();
-    });
+    document.addEventListener('visibilitychange',()=>{if(document.hidden)this.reset();});
+  }
+
+  private clearPointers:()=>void;
+
+  releaseLatch(){
+    this.latched=false;this.sync();
   }
 
   reset(){
-    this.keys.clear();
-    this.stickId=this.strikeId=this.held.grab=this.held.block=null;
-    this.touchX=this.touchY=0;
-    this.counter=false;
-    this.pending=null;
-    this.knob.style.transform='';
-    this.sync();
+    this.keys.clear();this.fingers=[null,null];
+    this.latched=this.counter=this.breakRequested=this.evade=false;
+    this.pending=this.pendingArm=null;
+    this.clearPointers();
   }
 
   private active(){
@@ -125,9 +119,9 @@ export class Input {
   }
 
   private sync(){
-    this.x=clamp(this.touchX+Number(this.keys.has('d'))-Number(this.keys.has('a')));
-    this.y=clamp(this.touchY+Number(this.keys.has('s'))-Number(this.keys.has('w')));
-    this.grab=this.held.grab!==null||this.keys.has('g');
-    this.block=this.held.block!==null||this.keys.has('l');
+    this.x=Number(this.keys.has('d'))-Number(this.keys.has('a'));
+    this.y=Number(this.keys.has('s'))-Number(this.keys.has('w'));
+    this.grab=this.latched||this.keys.has('g');
+    this.block=!!this.fingers[0]&&!!this.fingers[1]||this.keys.has('l');
   }
 }

@@ -7,14 +7,14 @@ A single-player 3D hockey fighter with Quick Fight, Training and a four-opponent
 Use Node.js 22, then run `npm ci` and `npm run dev`. To test the production build, run `npm run build` and `npm run preview`. The production build caches its files, including Havok physics, after the first successful online load. Wait for the service worker to finish installing before disconnecting.
 
 - **Keyboard** — WASD to skate, J to jab, K and I for left and right hooks, U for uppercut, G to grab and L to block.
-- **Touch** — Use the stick to skate. Tap punch for a jab, swipe left or right for hooks, and swipe up for an uppercut.
+- **Touch** — Skating is automatic. The left and right screen halves control their matching arms. Tap to jab, swipe sideways to hook, swipe up for an uppercut, and swipe down to evade. Hold both sides to block.
 - **Audio** — Turn sound on from the main menu. The game synthesizes the bell and impact sounds in the browser.
 
-Hold G or the Grab button near your opponent to clinch. Skate while holding to tug them across the ice. Punch inputs use the free hand until you let go. Tap Block when it reads Break to peel off an opponent's grip. Tap Pull or press Space while holding a jersey to yank the opponent off balance. Pulls work best when the other fighter is moving, punching, or already low on balance. A clinch takedown ends the bout.
+Hold G on keyboard or tap Grab on touch to latch on. Tap Release to let go, or tap Break to peel off the other fighter. Skate while holding to tug them across the ice. Punch inputs use the free hand until you let go. Tap Pull or press Space while holding a jersey to yank the opponent off balance. Pulls work best when the other fighter is moving, punching, or already low on balance. A clinch takedown ends the bout.
 
 ## Punch combinations
 
-Queue one follow-up while your current punch is moving. When a punch connects, a different punch can start during recovery. Try J, I, U for jab, right hook, and uppercut. Hold G or Grab to throw the same combination with quicker, shorter strikes from the free hand. Career rivals use combinations suited to their style. Repeating the same sequence gives them a chance to read the follow-up and counter.
+Queue one follow-up while your current punch is moving. When a punch connects, a different punch can start during recovery. Try J, I, U for jab, right hook, and uppercut. Hold G or tap Grab to throw a quicker, shorter combination with the free hand. Career rivals use combinations suited to their style. Repeating the same sequence gives them a chance to read the follow-up and counter.
 
 ## Fight recap and highlights
 

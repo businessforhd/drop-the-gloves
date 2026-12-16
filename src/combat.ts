@@ -30,9 +30,11 @@ export function strikeStats(fighter: FighterState) {
   return fighter.windupScale === 1 ? stats : { ...stats, duration: stats.duration * fighter.windupScale };
 }
 
-export function attack(fighter: FighterState, punch: Punch, signature: SignatureStrike | null = null, linked = false) {
-  if (fighter.grab && punch === 'left') punch = 'right';
-  const { cost, duration } = resolveStrike(punch, signature, fighter.grab);
+export function attack(fighter: FighterState, punch: Punch, signature: SignatureStrike | null = null, linked = false, arm: number | null = null) {
+  const clinched = fighter.grab || fighter.pulled > 0;
+  if (clinched && arm === 0) return false;
+  if (clinched && punch === 'left') punch = 'right';
+  const { cost, duration } = resolveStrike(punch, signature, clinched);
   if (fighter.counterPose > 0 || !linked && fighter.cooldown > 0 || fighter.stamina < cost ||
     fighter.down || fighter.block || fighter.dodge) return false;
 
@@ -40,8 +42,8 @@ export function attack(fighter: FighterState, punch: Punch, signature: Signature
   fighter.strikeId++;
   fighter.punch = punch;
   fighter.signature = signature;
-  fighter.clinchPunch = fighter.grab;
-  fighter.punchArm = fighter.grab || (punch !== 'left' && punch !== 'jab') ? 1 : 0;
+  fighter.clinchPunch = clinched;
+  fighter.punchArm = clinched ? 1 : arm ?? (punch === 'left' || punch === 'jab' ? 0 : 1);
   fighter.stamina -= cost;
   fighter.attack = duration * fighter.windupScale;
   fighter.cooldown = fighter.attack + (signature === 'hammer' ? .38 : fighter.clinchPunch ? .09 : .14);
@@ -57,13 +59,15 @@ export function punchReach(punch: Punch, clinched: boolean) {
 export class PunchBuffer {
   private next: Punch | null = null;
   private remaining = 0;
+  private arm: number | null = null;
 
   reset() {
     this.next = null;
+    this.arm = null;
     this.remaining = 0;
   }
 
-  step(fighter: FighterState, input: Punch | null, cancel: boolean, dt: number) {
+  step(fighter: FighterState, input: Punch | null, cancel: boolean, dt: number, arm: number | null = null) {
     if (cancel || fighter.down || fighter.dodge || fighter.block) {
       this.reset();
       return false;
@@ -71,18 +75,24 @@ export class PunchBuffer {
     this.remaining -= dt;
     if (input) {
       this.next = input;
+      this.arm = arm;
       this.remaining = .56;
     }
     if (!this.next || this.remaining <= 0) {
       this.reset();
       return false;
     }
-    const next = fighter.grab && this.next === 'left' ? 'right' : this.next;
-    const distinct = next !== fighter.punch;
+    const clinched = fighter.grab || fighter.pulled > 0;
+    if (clinched && this.arm === 0) {
+      this.reset();
+      return false;
+    }
+    const next = clinched && this.next === 'left' ? 'right' : this.next;
+    const distinct = next !== fighter.punch || this.arm !== null && this.arm !== fighter.punchArm;
     const recovery = fighter.clinchPunch ? .16 : .13;
     const linked = !fighter.signature && fighter.connected && distinct &&
       fighter.attack > 0 && fighter.attack <= recovery && fighter.contactTime <= .025;
-    if (!attack(fighter, next, null, linked)) return false;
+    if (!attack(fighter, next, null, linked, this.arm)) return false;
     this.reset();
     return true;
   }
