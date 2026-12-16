@@ -24,12 +24,16 @@ export class SkateMotion {
     position.x = Math.max(minX, Math.min(maxX, nextX));
     position.z = Math.max(-1.2, Math.min(1.2, nextZ));
     const atEdge = position.x !== nextX || position.z !== nextZ;
-    if (position.x !== nextX || Math.abs(this.vx) < .025) this.vx = 0;
-    if (position.z !== nextZ || Math.abs(this.vz) < .025) this.vz = 0;
+    if (position.x !== nextX || Math.abs(x) < .01 && Math.abs(this.vx) < .025) this.vx = 0;
+    if (position.z !== nextZ || Math.abs(z) < .01 && Math.abs(this.vz) < .025) this.vz = 0;
     const braking = reversing || atEdge || slowing;
     const animationBlend = 1 - Math.exp(-dt * 9);
     this.push += ((braking ? 0 : input) - this.push) * animationBlend;
     this.brake += ((braking ? Math.min(1, speed * 2.2) : 0) - this.brake) * animationBlend;
     if (input > 0 && !braking) this.phase += dt * (5 + speed * 2.5);
   }
+}
+
+export function skateClearance(zA: number, zB: number) {
+  return Math.sqrt(Math.max(0,.90 ** 2 - (zA-zB) ** 2));
 }

@@ -66,7 +66,7 @@ private jerseyGripPoint(){
  if(this.rag)return;
  const pitchAxis=new Vector3(Math.cos(this.root.rotation.y),0,-Math.sin(this.root.rotation.y));
  const tumble=Vector3.Cross(Vector3.Up(),direction).scale(-1.5).add(pitchAxis.scale(this.pitchSpeed));
- this.rag=hockeyRagdoll(this.root.getScene(),this.root,this.arms,this.elbows,this.legs,momentum.add(direction.scale(.65)),tumble);
+ this.rag=hockeyRagdoll(this.root.getScene(),this.root,this.arms,this.elbows,this.legs,this.knees,momentum.add(direction.scale(.65)),tumble);
 }private pitchSpeed=0;meshes:Mesh[]=[];constructor(r:Rink,name:string,color:Color3,x:number){
 this.root=new TransformNode(name,r.scene);this.root.position.x=x;
 const jersey=r.mat(name+' jersey',color),pants=r.mat(name+' pants',new Color3(.035,.045,.065)),skin=r.mat(name+' skin',new Color3(.66,.43,.31)),steel=r.mat(name+' steel',new Color3(.62,.68,.73)),white=r.mat(name+' trim',new Color3(.86,.89,.91)),dark=r.mat(name+' helmet',color.scale(.48)),hair=r.mat(name+' hair',new Color3(.12,.075,.045));this.kitMaterials={jersey,trim:white,helmet:dark};for(const m of [jersey,pants,skin,white,hair])m.specularColor=new Color3(.08,.08,.08);

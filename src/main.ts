@@ -6,7 +6,7 @@ import { RematchChallenge, rematchDetails } from './rematchChallenge';
 import { strikeStats } from './combat';
 import { AdvancedSession, SignatureDrill, formatDrillProgress, loadDrillProgress, type DrillResult } from './signatureDrill';
 import { createSignatureTell } from './signatureTell';
-import { SkateMotion } from './skateMotion';
+import { SkateMotion, skateClearance } from './skateMotion';
 import { Career, opponents, quickOpponent, harborJersey, standardStance } from './career';
 import { FightAudio } from './audio';
 
@@ -14,7 +14,7 @@ import './style.css';import { Color3 } from '@babylonjs/core/Maths/math.color';
 import { Vector3 } from '@babylonjs/core/Maths/math.vector';
 import { CreateSphere } from '@babylonjs/core/Meshes/Builders/sphereBuilder';
 import { CreateBox } from '@babylonjs/core/Meshes/Builders/boxBuilder';
-import {createRink} from './render';import {Character} from './character';import {setupPhysics,droppedGlove} from './physics';import {Match} from './state';import {Input} from './input';import {AI} from './ai';import {PunchBuffer,tickCombat,updateGrip,clinchCounter,advanceSweep,startSweep} from './combat';import {hud,menu} from './ui';
+import {createRink} from './render';import {Character} from './character';import {setupPhysics,droppedGlove} from './physics';import {Match} from './state';import {Input} from './input';import {AI} from './ai';import {PunchBuffer,tickCombat,updateGrip,clinchCounter,advanceSweep,startSweep} from './combat';import {createHud,menu} from './ui';
 async function main(){const r=createRink(document.querySelector('canvas')!);await setupPhysics(r.scene,r.ice);const a=new Character(r,'Harbor',new Color3(.08,.3,.7),-.60),b=new Character(r,'Iron',new Color3(.7,.08,.1),.60);const spray=new IceSpray(r), ringside=new RingsideCamera(r.camera), highlight=new FightHighlight(r,[a,b]);
 let playerBrake=0,enemyBrake=0;
 for(const side of [-1,1]){
@@ -161,9 +161,10 @@ const showSessionSummary=(finished:AdvancedSession)=>{
  replayButton.textContent='RUN AGAIN';
  replayButton.focus();
 };
+const hud=createHud();
 const m=new Match(),input=new Input(),ai=new AI(),punchBuffer=new PunchBuffer();const playerSkates=new SkateMotion(),enemySkates=new SkateMotion();let finish=0,dodgeTime=0,dodgeReady=true,knockoutStarted=false;let paused=false,blockReady=true;const blockButton=document.getElementById("block")!;
 const pullButton=document.getElementById("pull")!;
-pullButton.onpointerdown=event=>{event.preventDefault();input.counter=true;};const pauseMenu=document.getElementById("pauseMenu")!;const setPaused=(value:boolean)=>{paused=value;r.scene.physicsEnabled=!value;pauseMenu.hidden=!value;document.body.classList.toggle("paused",value);input.x=input.y=0;input.grab=input.block=input.counter=false;blockReady=true;pullButton.hidden=true;blockButton.textContent="BLOCK";input.pending=null;punchBuffer.reset();};const resetBout=(training:boolean)=>{
+pullButton.onpointerdown=event=>{event.preventDefault();input.counter=true;};const pauseMenu=document.getElementById("pauseMenu")!;const setPaused=(value:boolean)=>{paused=value;r.scene.physicsEnabled=!value;pauseMenu.hidden=!value;document.body.classList.toggle("paused",value);input.reset();blockReady=true;pullButton.hidden=true;blockButton.textContent="BLOCK";input.pending=null;punchBuffer.reset();};const resetBout=(training:boolean)=>{
  m.reset(training);
  recap=new FightRecap();highlight.reset();recapButton.hidden=recapMenu.hidden=highlightOverlay.hidden=true;
  m.opponent=activeOpponent.name;
@@ -271,11 +272,11 @@ input.counter=false;
 punchBuffer.step(p,input.pending,counterPressed||input.block||!!drill,dt);
 input.pending=null;
 const steer=p.attack?.35:p.grab||e.grab?.68:p.block?.55:1;
-playerSkates.step(a.root.position,input.x*steer,-input.y*steer,dt,-2.5,b.root.position.x-.90,1.65);
+playerSkates.step(a.root.position,input.x*steer,-input.y*steer,dt,-2.5,b.root.position.x-skateClearance(a.root.position.z,b.root.position.z),1.65);
 const dx=a.root.position.x-b.root.position.x,dz=a.root.position.z-b.root.position.z;
 const pursuit=m.training?0:ai.skatingIntent(e,p,Math.hypot(dx,dz),activeOpponent);
 const gapBefore=Math.max(.01,Math.hypot(dx,dz));
-enemySkates.step(b.root.position,dx/gapBefore*pursuit,dz/gapBefore*pursuit,dt,a.root.position.x+.90,2.5,activeOpponent.pace);
+enemySkates.step(b.root.position,dx/gapBefore*pursuit,dz/gapBefore*pursuit,dt,a.root.position.x+skateClearance(a.root.position.z,b.root.position.z),2.5,activeOpponent.pace);
 const distance=Math.hypot(a.root.position.x-b.root.position.x,a.root.position.z-b.root.position.z);
 const applyCounter=(actor:typeof p,rival:typeof e,own:SkateMotion,other:SkateMotion,kind:'break'|'pull',side:number,sweep=false)=>{
  const speed=Math.hypot(other.vx-own.vx,other.vz-own.vz);
@@ -329,7 +330,8 @@ if(rematchChallenge){
 }
 drill?.observeOutcome(e,enemyLanded,brokeGrip,swept,distance);
 if(p.down||e.down){pullButton.hidden=true;blockButton.textContent="BLOCK";}
-const impactX=dx/gapBefore,impactZ=dz/gapBefore;
+const impactX=distance>0?(a.root.position.x-b.root.position.x)/distance:-1;
+const impactZ=distance>0?(a.root.position.z-b.root.position.z)/distance:0;
 playerBrake=spray.brake(a.root.position,playerSkates,playerBrake);
 enemyBrake=spray.brake(b.root.position,enemySkates,enemyBrake);
 if(playerLanded==='clean'&&e.impact>.72)spray.burst(b.root.position,-impactX,-impactZ,7,1.6);

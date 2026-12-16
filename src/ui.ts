@@ -1,4 +1,41 @@
-import type {Match,FighterState} from './state';
-const bar=(label:string,value:number,kind:string)=>'<div class="stat '+kind+'"><span>'+label+'</span><div class="track"><i style="width:'+Math.max(0,Math.min(100,value))+'%"></i></div><b>'+Math.ceil(value)+'</b></div>';
-export function hud(m:Match){const panel=(f:FighterState,name:string,tag:string)=>'<div class="fighter-name"><small>'+tag+'</small><strong>'+name+'</strong></div>'+bar('HP',f.health,'health')+bar('STA',f.stamina,'stamina')+bar('BAL',f.balance,'balance');document.getElementById('player')!.innerHTML=panel(m.player,'HARBOR','YOU');document.getElementById('enemy')!.innerHTML=panel(m.enemy,m.opponent,'CPU');document.getElementById('clock')!.textContent=m.training?'∞':String(Math.max(0,Math.ceil(m.time))).padStart(2,'0')}
-export function menu(show:boolean,message?:string){document.getElementById('menu')!.hidden=!show;document.body.classList.toggle('in-fight',!show);if(message)document.getElementById('message')!.textContent=message}
+import type { Match, FighterState } from './state';
+
+function createFighterHud(id: string, name: string, tag: string) {
+  const panel = document.getElementById(id)!;
+  panel.innerHTML = '<div class="fighter-name"><small></small><strong></strong></div>'+
+    [['HP','health'],['STA','stamina'],['BAL','balance']].map(([label,kind])=>
+      '<div class="stat '+kind+'"><span>'+label+'</span><div class="track"><i></i></div><b></b></div>').join('');
+  panel.querySelector('.fighter-name small')!.textContent=tag;
+  const title=panel.querySelector('strong')!;
+  title.textContent=name;
+  const bars=Array.from(panel.querySelectorAll<HTMLElement>('.track i'));
+  const values=Array.from(panel.querySelectorAll<HTMLElement>('.stat b'));
+  return (fighter: FighterState, nextName: string) => {
+    if (title.textContent!==nextName) title.textContent=nextName;
+    [fighter.health,fighter.stamina,fighter.balance].forEach((value,index)=>{
+      const whole=Math.max(0,Math.min(100,Math.ceil(value)));
+      const text=String(whole);
+      if(values[index].textContent===text)return;
+      values[index].textContent=text;
+      bars[index].style.width=text+'%';
+    });
+  };
+}
+
+export function createHud(){
+  const player=createFighterHud('player','HARBOR','YOU');
+  const enemy=createFighterHud('enemy','IRON','CPU');
+  const clock=document.getElementById('clock')!;
+  return (match: Match)=>{
+    player(match.player,'HARBOR');
+    enemy(match.enemy,match.opponent);
+    const value=match.training?'∞':String(Math.max(0,Math.ceil(match.time))).padStart(2,'0');
+    if(clock.textContent!==value)clock.textContent=value;
+  };
+}
+
+export function menu(show:boolean,message?:string){
+  document.getElementById('menu')!.hidden=!show;
+  document.body.classList.toggle('in-fight',!show);
+  if(message)document.getElementById('message')!.textContent=message;
+}
