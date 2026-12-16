@@ -14,7 +14,7 @@ Hold G or the Grab button near your opponent to clinch. Skate while holding to t
 
 ## Punch combinations
 
-Queue one follow-up while your current punch is moving. When a punch connects, a different punch can start during recovery. Try J, I, U for jab, right hook, and uppercut. Hold G or Grab to throw the same combination with quicker, shorter strikes from the free hand.
+Queue one follow-up while your current punch is moving. When a punch connects, a different punch can start during recovery. Try J, I, U for jab, right hook, and uppercut. Hold G or Grab to throw the same combination with quicker, shorter strikes from the free hand. Career rivals use combinations suited to their style. Repeating the same sequence gives them a chance to read the follow-up and counter.
 
 ## Career rematches
 

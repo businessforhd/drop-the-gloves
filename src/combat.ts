@@ -37,6 +37,7 @@ export function attack(fighter: FighterState, punch: Punch, signature: Signature
     fighter.down || fighter.block || fighter.dodge) return false;
 
   fighter.linkedFrom = linked ? fighter.punchArm : null;
+  fighter.strikeId++;
   fighter.punch = punch;
   fighter.signature = signature;
   fighter.clinchPunch = fighter.grab;
@@ -47,6 +48,10 @@ export function attack(fighter: FighterState, punch: Punch, signature: Signature
   fighter.hit = fighter.connected = false;
   fighter.contactTime = 0;
   return true;
+}
+
+export function punchReach(punch: Punch, clinched: boolean) {
+  return resolveStrike(punch, null, clinched).reach;
 }
 
 export class PunchBuffer {
@@ -61,7 +66,7 @@ export class PunchBuffer {
   step(fighter: FighterState, input: Punch | null, cancel: boolean, dt: number) {
     if (cancel || fighter.down || fighter.dodge || fighter.block) {
       this.reset();
-      return;
+      return false;
     }
     this.remaining -= dt;
     if (input) {
@@ -70,14 +75,16 @@ export class PunchBuffer {
     }
     if (!this.next || this.remaining <= 0) {
       this.reset();
-      return;
+      return false;
     }
     const next = fighter.grab && this.next === 'left' ? 'right' : this.next;
     const distinct = next !== fighter.punch;
     const recovery = fighter.clinchPunch ? .16 : .13;
     const linked = !fighter.signature && fighter.connected && distinct &&
       fighter.attack > 0 && fighter.attack <= recovery && fighter.contactTime <= .025;
-    if (attack(fighter, next, null, linked)) this.reset();
+    if (!attack(fighter, next, null, linked)) return false;
+    this.reset();
+    return true;
   }
 }
 
