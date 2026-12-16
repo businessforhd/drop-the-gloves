@@ -54,3 +54,12 @@ body.paused #drillPanel{display:none}
 @media(max-width:530px){#rematchGoal{top:85px;margin-top:0;max-width:65vw}body.in-fight:has(#rematchGoal:not([hidden])) #signatureTell{top:120px}}
 body.in-fight:has(#rematchGoal:not([hidden])) #signatureTell{top:max(109px,25%)}
 @media(max-width:530px){body.in-fight:has(#rematchGoal:not([hidden])) #signatureTell{top:120px}}
+#recapMenu{position:absolute;inset:0;display:flex;align-items:safe center;justify-content:center;padding:12px;overflow:auto;background:#07101deb;z-index:5}
+#recapMenu .menu-card{width:min(100%,490px);max-height:100%;gap:7px}
+#recapTime{margin:0;color:#c0cfe0;font-size:12px}
+#recapMenu table{border-collapse:collapse;width:100%;font-size:clamp(10px,2vw,13px)}
+#recapMenu th,#recapMenu td{text-align:left;padding:5px 6px;border-bottom:1px solid #ffffff28}
+#recapMenu thead{color:#efc16c}
+#recapMenu tbody th{width:39%;font-weight:600;color:#dbe6f2}
+#openRecap{border-color:#83c5ff;color:#c4e2ff}
+@media(max-height:430px){#openRecap,#retryRematch{padding-block:6px}}

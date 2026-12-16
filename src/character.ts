@@ -74,7 +74,7 @@ const taper=(n:string,h:number,top:number,bottom:number,depth:number,p:Vector3,m
 this.jerseyFold=ell('gathered jersey',v(.24,.13,.17),v(.17,1.48,.16),jersey);
 this.jerseyFold.rotation.z=-.35;
 this.jerseyFold.setEnabled(false);
-taper('padded jersey',.55,.69,.51,.62,v(0,1.27,0),jersey);ell('chest pads',v(.73,.34,.43),v(0,1.49,0),jersey);taper('jersey hem',.08,.52,.56,.72,v(0,.99,0),white);ell('hockey pants',v(.57,.36,.43),v(0,.87,0),pants);ell('neck',v(.16,.22,.16),v(0,1.69,0),skin);const headStart=this.meshes.length;ell('head',v(.255,.32,.26),v(0,1.84,.015),skin);ell('jaw',v(.20,.16,.22),v(0,1.75,.035),skin);ell('nose',v(.055,.085,.07),v(0,1.83,.15),skin);for(const side of [-1,1]){ell('eye',v(.043,.021,.016),v(side*.052,1.865,.133),white);ell('pupil',v(.016,.018,.012),v(side*.052,1.865,.144),hair);ell('ear',v(.055,.085,.06),v(side*.128,1.83,0),skin);box('chin strap',v(.025,.14,.025),v(side*.115,1.79,.07),dark)}
+taper('padded jersey',.55,.69,.51,.62,v(0,1.27,0),jersey);ell('chest pads',v(.73,.34,.43),v(0,1.49,0),jersey);taper('jersey hem',.08,.52,.56,.72,v(0,.99,0),white);ell('hockey pants',v(.60,.39,.47),v(0,.88,0),pants);ell('neck',v(.16,.22,.16),v(0,1.69,0),skin);const headStart=this.meshes.length;ell('head',v(.255,.32,.26),v(0,1.84,.015),skin);ell('jaw',v(.20,.16,.22),v(0,1.75,.035),skin);ell('nose',v(.055,.085,.07),v(0,1.83,.15),skin);for(const side of [-1,1]){ell('eye',v(.043,.021,.016),v(side*.052,1.865,.133),white);ell('pupil',v(.016,.018,.012),v(side*.052,1.865,.144),hair);ell('ear',v(.055,.085,.06),v(side*.128,1.83,0),skin);box('chin strap',v(.025,.14,.025),v(side*.115,1.79,.07),dark)}
 const helmet=CreateSphere('helmet shell',{diameter:1,segments:20,slice:.64},r.scene);helmet.scaling.set(.32,.30,.33);add(helmet,v(0,1.93,0),dark);box('helmet brow',v(.24,.045,.075),v(0,1.94,.13),dark);
 this.headPivot=new TransformNode(name+' head pivot',r.scene);
 this.headPivot.parent=this.root;
@@ -86,9 +86,10 @@ const tex=this.badgeTexture=new DynamicTexture(name+' crest and number',{width:1
 for (const side of [-1, 1]) {
  const leg = new TransformNode('hip', r.scene);
  leg.parent = this.root;
- leg.position.set(side * .22, .86, -side * .17);
+ leg.position.set(side * .155, .88, -side * .085);
  this.legs.push(leg);
- taper('padded thigh', .43, .29, .24, .95, v(0, -.19, 0), pants, leg);
+ ell('hip pad', v(.31,.28,.31), v(0,-.045,0), pants, leg);
+ taper('padded thigh', .45, .32, .24, .98, v(0, -.17, 0), pants, leg);
 
  const knee = new TransformNode('knee', r.scene);
  knee.parent = leg;
@@ -187,12 +188,14 @@ pose(f: FighterState, opponent: Character, motion: SkateMotion, dt: number) {
   const leg = this.legs[i], knee = this.knees[i], skate = this.skates[i];
   const forward = motion.vx * Math.sin(facing) + motion.vz * Math.cos(facing);
   const lateral = motion.vx * Math.cos(facing) - motion.vz * Math.sin(facing);
-  leg.rotation.x = mix(leg.rotation.x, .30 + side*weight*.18 + push * .27 * Math.sign(forward) + flex + side * .06);
+  // Load the knees forward while keeping the shin under the hip.
+  const thighPitch = -.24 - this.root.rotation.x * .63 - flex * .50 + side * (.07 + weight * .14);
+  leg.rotation.x = mix(leg.rotation.x, thighPitch + push * .31 * Math.sign(forward));
   leg.rotation.z = mix(leg.rotation.z, side * (this.stance.width + push * .27 + motion.brake * .12 + buckle * .18) - lateral * .08);
   const kneeTurn=(i===0 ? -.22 : .36) + push*side*.30;
   leg.rotation.y = mix(leg.rotation.y, kneeTurn + Math.sign(lateral) * motion.brake * .55);
   skate.rotation.y = mix(skate.rotation.y, (i===0 ? -.13 : .18)*(1-glide*.60));
-  knee.rotation.x = mix(knee.rotation.x, -.59 - flex + push * .26);
+  knee.rotation.x = mix(knee.rotation.x, .44 + flex * .73 - push * .17);
   skate.rotation.x = -(this.root.rotation.x + leg.rotation.x + knee.rotation.x) + push * .15;
   skate.rotation.z = -(this.root.rotation.z + leg.rotation.z) + side * (push * .15 + motion.brake * .23);
  }

@@ -1,3 +1,4 @@
+import { FightRecap } from './fightRecap';
 import { IceSpray } from './iceSpray';
 import { RingsideCamera } from './ringsideCamera';
 import { RematchChallenge, rematchDetails } from './rematchChallenge';
@@ -50,6 +51,14 @@ let rematchIndex:number|null=null;
 let rematchChallenge:RematchChallenge|null=null;
 const rematchGoal=document.getElementById('rematchGoal')!;
 const rematchResult=document.getElementById('rematchResult')!;
+const recapButton=document.getElementById('openRecap')!;
+const recapMenu=document.getElementById('recapMenu')!;
+const recapBack=document.getElementById('recapBack')!;
+let recap=new FightRecap();
+recapButton.onclick=()=>{
+ menu(false);document.body.classList.remove('in-fight');recapMenu.hidden=false;recapBack.focus();
+};
+recapBack.onclick=()=>{recapMenu.hidden=true;menu(true);recapButton.focus();};
 const retryRematch=document.getElementById('retryRematch')!;
 let careerFight=false, activeOpponent=quickOpponent, drill: SignatureDrill | null=null, drillIndex: number | null=null;
 const trainingMenu=document.getElementById('trainingMenu')!;
@@ -116,6 +125,7 @@ const m=new Match(),input=new Input(),ai=new AI(),punchBuffer=new PunchBuffer();
 const pullButton=document.getElementById("pull")!;
 pullButton.onpointerdown=event=>{event.preventDefault();input.counter=true;};const pauseMenu=document.getElementById("pauseMenu")!;const setPaused=(value:boolean)=>{paused=value;r.scene.physicsEnabled=!value;pauseMenu.hidden=!value;document.body.classList.toggle("paused",value);input.x=input.y=0;input.grab=input.block=input.counter=false;blockReady=true;pullButton.hidden=true;blockButton.textContent="BLOCK";input.pending=null;punchBuffer.reset();};const resetBout=(training:boolean)=>{
  m.reset(training);
+ recap=new FightRecap();recapButton.hidden=recapMenu.hidden=true;
  m.opponent=activeOpponent.name;
  playerSkates.reset();enemySkates.reset();spray.reset();ringside.reset();playerBrake=enemyBrake=0;
  finish=dodgeTime=0;dodgeReady=Math.abs(input.y)<=.75;knockoutStarted=false;
@@ -187,7 +197,7 @@ document.getElementById('startDrill')!.onclick=()=>{
  start(true,false,Number(drillSelect.value));
 };
 replayButton.onclick=()=>start(true,false,drillIndex);
-document.getElementById('changeDrill')!.onclick=openTraining;document.getElementById('pause')!.onclick=()=>{if(m.active)setPaused(true)};document.getElementById('resume')!.onclick=()=>setPaused(false);document.getElementById('restart')!.onclick=()=>start(m.training,careerFight,drillIndex,rematchIndex);document.getElementById('exit')!.onclick=()=>{m.active=false;setPaused(false);clearDrill();rematchResult.hidden=retryRematch.hidden=true;menu(true,'One rink. Two enforcers.');document.getElementById('quick')!.textContent='QUICK FIGHT'};let dynamic=true;try{dynamic=localStorage.getItem('dtg-camera')!=='classic'}catch{}const cameraButtons=['cameraMode','pauseCamera'];const syncCamera=()=>{for(const id of cameraButtons)document.getElementById(id)!.textContent='Camera: '+(dynamic?'Dynamic':'Classic')};for(const id of cameraButtons)document.getElementById(id)!.onclick=()=>{dynamic=!dynamic;try{localStorage.setItem('dtg-camera',dynamic?'dynamic':'classic')}catch{}syncCamera()};syncCamera();let high=false;r.setHighQuality(false);document.getElementById('quality')!.onclick=()=>{high=!high;r.engine.setHardwareScalingLevel(high?1:Math.max(1,devicePixelRatio));r.setHighQuality(high);document.getElementById('quality')!.textContent='Graphics: '+(high?'High':'Low')};window.addEventListener('resize',()=>r.engine.resize());let ui=0;r.engine.runRenderLoop(()=>{const dt=Math.min(.05,r.engine.getDeltaTime()/1000);
+document.getElementById('changeDrill')!.onclick=openTraining;document.getElementById('pause')!.onclick=()=>{if(m.active)setPaused(true)};document.getElementById('resume')!.onclick=()=>setPaused(false);document.getElementById('restart')!.onclick=()=>start(m.training,careerFight,drillIndex,rematchIndex);document.getElementById('exit')!.onclick=()=>{m.active=false;setPaused(false);clearDrill();rematchResult.hidden=retryRematch.hidden=recapButton.hidden=true;menu(true,'One rink. Two enforcers.');document.getElementById('quick')!.textContent='QUICK FIGHT'};let dynamic=true;try{dynamic=localStorage.getItem('dtg-camera')!=='classic'}catch{}const cameraButtons=['cameraMode','pauseCamera'];const syncCamera=()=>{for(const id of cameraButtons)document.getElementById(id)!.textContent='Camera: '+(dynamic?'Dynamic':'Classic')};for(const id of cameraButtons)document.getElementById(id)!.onclick=()=>{dynamic=!dynamic;try{localStorage.setItem('dtg-camera',dynamic?'dynamic':'classic')}catch{}syncCamera()};syncCamera();let high=false;r.setHighQuality(false);document.getElementById('quality')!.onclick=()=>{high=!high;r.engine.setHardwareScalingLevel(high?1:Math.max(1,devicePixelRatio));r.setHighQuality(high);document.getElementById('quality')!.textContent='Graphics: '+(high?'High':'Low')};window.addEventListener('resize',()=>r.engine.resize());let ui=0;r.engine.runRenderLoop(()=>{const dt=Math.min(.05,r.engine.getDeltaTime()/1000);
 if(!paused&&session?.tick(dt)){
  if(session.complete)showSessionSummary(session);
  else startAttempt();
@@ -239,18 +249,19 @@ const brokeGrip=counterPressed&&applyCounter(p,e,playerSkates,enemySkates,player
 const relativeSpeed=Math.hypot(playerSkates.vx-enemySkates.vx,playerSkates.vz-enemySkates.vz);
 const enemyCounter=ai.update(e,p,dt,m.training,distance,rematchIndex??(careerFight?career.stage:1),input.grab,relativeSpeed,activeOpponent.style);
 updateGrip(e,p,e.grab,distance);
-let swept=false;
+let swept=false,enemyBrokeGrip=false;
 if(advanceSweep(e,p,dt)){
  swept=applyCounter(e,p,enemySkates,playerSkates,'pull',-1,true);
 }else if(enemyCounter==='pull'&&activeOpponent.style==='clinch'){
  startSweep(e,p);
 }else if(enemyCounter){
- applyCounter(e,p,enemySkates,playerSkates,enemyCounter,-1);
+ enemyBrokeGrip=applyCounter(e,p,enemySkates,playerSkates,enemyCounter,-1)&&enemyCounter==='break';
 }
 pullButton.hidden=!(p.grab&&e.grab);
 blockButton.textContent=e.grab?'BREAK':p.grab?'PULL':'BLOCK';
-const enemyHadContact=e.hit;
+const enemyHadContact=e.hit,playerHadContact=p.hit;
 const {playerLanded,enemyLanded}=tickCombat(p,e,dt,distance);
+if(!m.training)recap.record(p,e,distance,!playerHadContact&&p.hit,!enemyHadContact&&e.hit,playerLanded,enemyLanded,brokeGrip,enemyBrokeGrip);
 if(rematchChallenge){
  if(brokeGrip&&sweepWasActive)rematchChallenge.note('sweepBreak');
  if(!enemyHadContact&&e.hit){
@@ -300,6 +311,7 @@ if(!knockoutStarted){
 }
 if(!m.player.down&&m.enemy.down){playerSkates.step(a.root.position,input.x,-input.y,dt,-2.5,2.5,1.35);}finish=Math.max(0,finish-dt);if(finish===0){const p=m.player,e=m.enemy;m.active=false;const result=p.down&&e.down?0:p.down?-1:e.down?1:Math.sign(p.health-e.health);
 if(careerFight&&result>0){career.win();syncCareer()}
+if(!m.training){recap.show(m.opponent,p,e,m.time);recapButton.hidden=false;}
 const challengeResult=rematchChallenge?.finish(result>0,m.time);
 if(challengeResult){rematchResult.textContent=challengeResult;rematchResult.hidden=retryRematch.hidden=false;}
 audio.play(result>0?730:300,.35);
