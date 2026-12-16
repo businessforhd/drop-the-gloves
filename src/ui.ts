@@ -29,7 +29,10 @@ export function createHud(){
   return (match: Match)=>{
     player(match.player,'HARBOR');
     enemy(match.enemy,match.opponent);
-    const value=match.training?'∞':String(Math.max(0,Math.ceil(match.time))).padStart(2,'0');
+    const remaining=Math.max(0,Math.ceil(match.time));
+    const seconds=String(remaining%60).padStart(2,'0');
+    const value=match.training?'∞':Math.floor(remaining/60)+':'+seconds;
+    clock.classList.toggle('clock-low',!match.training&&remaining<=10);
     if(clock.textContent!==value)clock.textContent=value;
   };
 }

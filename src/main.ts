@@ -34,6 +34,8 @@ for(const side of [-1,1]){
  blade.parent=shaft;blade.position.set(side*.12,0,.68);blade.material=shaft.material;
 }
 a.setIdentity(harborJersey,standardStance);b.setIdentity(quickOpponent.jersey,quickOpponent.stance);const career=new Career(), audio=new FightAudio();
+const firstRival=opponents[career.stage];
+if(firstRival)b.setIdentity(firstRival.jersey,firstRival.stance);
 const careerButton=document.getElementById('career')!;
 const audioButton=document.getElementById('audio')!;
 const careerStyle=document.getElementById('careerStyle')!;
@@ -43,7 +45,9 @@ const syncCareer=()=>{
  careerButton.setAttribute('aria-label',opponent?'Continue career against '+opponent.name:'Champion · Open career rivals');
  careerStyle.textContent=opponent?opponent.label+' · '+opponent.signature:'';
  careerStyle.hidden=!opponent;
- document.getElementById('careerRival')!.textContent=opponent?.name??quickOpponent.name;
+ const rivalLabel=document.getElementById('careerRival')!;
+ rivalLabel.textContent=opponent?.name??quickOpponent.name;
+ rivalLabel.closest<HTMLElement>('.matchup')!.hidden=!opponent;
 };
 audioButton.onclick=()=>{audio.toggle();audioButton.textContent=audio.enabled?'Sound: On':'Sound: Off'};
 syncCareer();
@@ -186,7 +190,7 @@ const startAttempt=()=>{
 };
 const start=(training:boolean, ranked=false, selectedDrill:number|null=null, rival:number|null=null)=>{
  clearDrill();trainingMenu.hidden=true;rivalMenu.hidden=true;careerFight=ranked;rematchIndex=rival;
- fightMode.textContent=rival!==null?'REMATCH':training?'TRAINING':'ROUND 01';
+ fightMode.textContent=rival!==null?'REMATCH':training?'TRAINING':ranked?'CAREER':'QUICK FIGHT';
  audio.play(580,.25);setPaused(false);
  const index=selectedDrill??rival??(ranked?career.stage:null);
  activeOpponent=index===null?quickOpponent:opponents[index];
@@ -408,7 +412,7 @@ const aspect=r.engine.getRenderWidth()/Math.max(1,r.engine.getRenderHeight());
 if(!paused){
  spray.step(dt);
  ringside.update(a.root.position,b.root.position,aspect,dt,dynamic,m.active,
-  m.player.attack>0||m.enemy.attack>0,m.player.down||m.enemy.down);
+  m.player.attack>0||m.enemy.attack>0,m.player.down||m.enemy.down,!document.getElementById('menu')!.hidden);
 }
 ui+=dt;if(ui>.1){hud(m);ui=0}r.scene.render();if(m.active&&!paused&&!m.training)highlight.record(dt,[m.player.pulled,m.enemy.pulled]);})}main().catch(e=>{console.error(e);menu(true,'Initialization failed: '+String(e))});if (import.meta.env.PROD && 'serviceWorker' in navigator) {
   window.addEventListener('load', () => {

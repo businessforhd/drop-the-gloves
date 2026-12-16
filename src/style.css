@@ -86,3 +86,108 @@ body.in-fight:has(#rematchGoal:not([hidden])) #signatureTell{top:max(109px,25%)}
 .clinch-controls #grab,.clinch-controls #block,.clinch-controls #pull{position:static;min-height:44px;padding:8px 12px;white-space:nowrap}
 body.drilling .clinch-controls{bottom:18%}
 body.drilling .gesture-hint{display:none}
+
+:root{--ice:#ecf8ff;--steel:#9fb5c9;--night:#081321;--blue-line:#5cb8fb;--red-line:#ff6978;--stripe-gold:#ffd178;--display-face:"Arial Black","Segoe UI Black","Segoe UI",sans-serif}
+
+/* Arena entrance */
+#menu{isolation:isolate;overflow:auto;align-items:safe center;padding:clamp(16px,4.6vw,64px);
+ background:linear-gradient(90deg,#06111ff8 0%,#081524f5 36%,#102942a0 56%,#10294220 79%),linear-gradient(0deg,#071421cf,transparent 56%)}
+#menu::before{content:"";position:absolute;z-index:-1;inset:0;pointer-events:none;background:repeating-linear-gradient(120deg,transparent 0 26px,#c2e6ff07 27px 28px);mask-image:linear-gradient(90deg,#000,transparent 62%)}
+#menu>.menu-card{position:relative;width:min(47%,510px);padding:4px 0 5px clamp(14px,2.25vw,32px);gap:8px;border-left:4px solid var(--blue-line)}
+#menu>.menu-card::before{content:"";position:absolute;top:0;bottom:0;left:-9px;width:2px;background:var(--red-line)}
+#menu .eyebrow{display:flex;align-items:center;gap:9px;color:#b8d7ec;font-size:10px;letter-spacing:.19em}
+#menu .eyebrow b{width:13px;height:2px;background:var(--red-line);transform:skewX(-24deg)}
+#menu h1{display:flex;flex-direction:column;align-items:flex-start;gap:2px;margin:9px 0 5px;font-family:var(--display-face);font-size:clamp(43px,7.3vw,112px);font-weight:950;letter-spacing:-.075em;line-height:.83;color:#f7fcff;transform:skewX(-6deg);font-style:normal;text-shadow:3px 3px 0 #133952}
+#menu h1 span{font-size:.57em;letter-spacing:-.035em;color:#c6ddf0}
+#menu h1 em{font-style:normal;color:#f7fcff}
+#menu h1::after{content:"";width:83%;height:4px;margin:9px 0 2px;background:linear-gradient(90deg,var(--red-line) 0 24%,var(--ice) 24% 27%,var(--blue-line) 27% 95%,transparent 95%)}
+#menu #message{font-size:13px;line-height:1.3;margin:3px 0 4px;color:#c6d5e5}
+#menu .menu-actions{grid-template-columns:1fr 1fr;gap:6px;max-width:420px}
+#menu #career,#menu #careerStyle,#menu .settings-row{grid-column:1 / -1}
+#menu .menu-actions>button,#openRecap,#retryRematch{min-height:40px;border-radius:3px;align-items:center;text-align:left;font-size:11px;font-weight:900;letter-spacing:.095em;background:#122841;border-color:#456581;color:#ecf8ff}
+#menu #career{justify-content:flex-start;padding-left:15px;border-color:#b6dbf4;background:linear-gradient(100deg,#f0f7ff,#a8d5f6);color:#0e2338;box-shadow:3px 3px 0 #2b6486}
+#menu #careerStyle{margin:1px 0 2px;color:#d1e8fa;font-weight:600}
+#menu #rivals{grid-column:1 / -1}
+#menu #quick{border-left:3px solid var(--red-line)}
+#menu #training{border-left:3px solid var(--blue-line)}
+#menu .settings-row{padding-top:5px;border-top:1px solid #adc8df3b}
+#menu .settings-row button{background:#0b1c2e;border-color:#425c74;border-radius:3px;color:#c8ddef;font-size:10px;min-height:32px}
+#menu .version{display:none}
+#menu .matchup{align-self:flex-end;align-items:flex-end;gap:6px;font-style:normal;text-shadow:none;max-width:45%;margin-left:auto;padding-bottom:3px}
+#menu .matchup>small{color:#e4f3ff;letter-spacing:.15em;font-size:9px}
+.matchup-line{display:flex;align-items:stretch;border:1px solid #9bb8ce70;border-radius:4px;overflow:hidden;background:#081728}
+#menu .matchup-line b{padding:9px 13px;font-family:var(--display-face);font-size:clamp(12px,1.9vw,24px);color:#eff9ff;white-space:nowrap}
+#menu .matchup-line b:first-child{background:#153c64;border-bottom:3px solid var(--blue-line)}
+#menu .matchup-line b:last-child{background:#481f32;border-bottom:3px solid var(--red-line)}
+.matchup-line>span{align-self:center;padding:0 7px;font-size:10px;color:var(--stripe-gold)}
+
+/* On-ice score strip */
+#hud{width:min(790px,calc(100% - clamp(16px,7vw,100px)));left:50%;right:auto;transform:translateX(-50%);
+ top:max(8px,env(safe-area-inset-top));display:none;padding:0;gap:0;align-items:stretch;filter:drop-shadow(0 3px 9px #03102099)}
+.in-fight #hud{display:grid;grid-template-columns:minmax(0,1fr) clamp(62px,13vw,105px) minmax(0,1fr)}
+#player,#enemy{width:auto;min-width:0;padding:7px 10px;background:linear-gradient(180deg,#11253cfa,#081625f3);box-shadow:none;border:1px solid #56748b;
+ border-top:3px solid var(--team);border-radius:0;--team:var(--blue-line)}
+#player{border-radius:7px 0 0 7px}
+#enemy{--team:var(--red-line);border-radius:0 7px 7px 0}
+.fighter-name{min-width:0;gap:6px;padding-bottom:3px;margin:0 0 4px;border-bottom:1px solid #aac5d12e}
+.fighter-name small{color:var(--team);font-size:8px;letter-spacing:.11em}
+.fighter-name strong{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--ice);font-family:var(--display-face);font-size:clamp(10px,2vw,18px);letter-spacing:.07em}
+#enemy .fighter-name{flex-direction:row-reverse}
+.stat{color:#c5d9e9;grid-template-columns:21px minmax(12px,1fr) 21px;gap:5px;font-size:9px;line-height:1.15;margin:3px 0}
+.track{height:4px;background:#aec7db29;border-radius:2px}
+.health .track{height:7px}
+.health .track i{background:var(--team)}
+.stamina .track i{background:var(--stripe-gold)}
+.balance .track i{background:#aab8ea}
+#scoreboard{background:#030c17;border:1px solid #557087;border-top:3px solid #e2eff8;border-radius:0;padding:4px 3px 3px;min-width:0}
+#scoreboard small{display:block;font-size:8px;letter-spacing:.09em;color:#c1d4e6}
+#clock{color:#fff4d3;font-family:ui-monospace,Consolas,monospace;font-size:clamp(21px,3.4vw,34px);line-height:1.09;font-weight:900}
+#pause{background:#13283c;border-color:#50718d;font-size:12px;padding:1px min(2.2vw,13px);border-radius:3px;margin-top:2px}
+#signatureTell,#rematchGoal{border-radius:4px}
+#rematchGoal{top:max(98px,calc(env(safe-area-inset-top) + 98px));margin:0}
+body.in-fight:has(#rematchGoal:not([hidden])) #signatureTell{top:max(124px,26%)}
+
+/* Gesture labels sit outside the view of the fighters. */
+.hand-zone span{left:clamp(39px,8vw,92px);bottom:max(13px,env(safe-area-inset-bottom));transform:none;border:1px solid #5e809c;border-bottom:3px solid var(--blue-line);border-radius:3px;font-weight:850;letter-spacing:.12em}
+#rightHand span{left:auto;right:clamp(39px,8vw,92px);border-bottom-color:var(--red-line)}
+.gesture-hint{display:flex;gap:8px;bottom:max(17px,calc(env(safe-area-inset-bottom) + 5px));color:#b4c6da;background:#081625ef;border:1px solid #5b778d66;border-radius:4px;white-space:normal;justify-content:center;line-height:1.2;font-size:9px}
+.gesture-hint span{white-space:nowrap}
+.gesture-hint b{color:var(--ice);font-weight:850}
+.clinch-controls{bottom:max(51px,calc(env(safe-area-inset-bottom) + 38px))}
+.clinch-controls button{border-radius:3px;background:#122841;border-color:#6c8aa4}
+.clinch-controls #grab.holding{border-color:#f0c36a;background:#4b3517}
+#block:not([hidden]){border-color:var(--red-line)}
+#pauseMenu .menu-card,#trainingMenu .menu-card,#rivalMenu .menu-card,#recapMenu .menu-card{background:#0c1d30;border:1px solid #59748c;border-top:3px solid var(--blue-line);padding:clamp(10px,2vw,18px);border-radius:6px;box-shadow:0 12px 36px #0006}
+#pauseMenu h2,#trainingMenu h2,#rivalMenu h2,#recapMenu h2{font-family:var(--display-face);font-size:clamp(23px,4.3vw,44px);color:#edf8ff;letter-spacing:-.035em}
+@media(max-height:440px) and (orientation:landscape){
+ #menu{padding:10px 5vw}
+ #menu>.menu-card{gap:5px;width:min(54%,400px)}
+ #menu h1{font-size:clamp(42px,12vh,68px);margin:5px 0 4px}
+ #menu h1::after{margin-top:5px;height:3px}
+ #menu .menu-actions{gap:4px}
+ #menu .menu-actions>button,#openRecap,#retryRematch{min-height:31px;padding-block:5px}
+ #menu .settings-row button{min-height:26px;padding:5px}
+ #menu .eyebrow,#menu #message{font-size:10px}
+}
+@media(max-width:600px){
+ #player,#enemy{padding:6px 5px}
+ .fighter-name{gap:3px}
+ .stat{grid-template-columns:17px minmax(0,1fr) 16px;gap:3px;font-size:8px}
+ #scoreboard small{font-size:7px}
+ .gesture-hint{bottom:max(44px,calc(env(safe-area-inset-bottom) + 31px));width:max-content;max-width:95vw;flex-wrap:wrap;gap:4px 6px}
+ .clinch-controls{bottom:max(68px,calc(env(safe-area-inset-bottom) + 55px))}
+}
+@media(orientation:portrait){
+ #menu{align-items:safe end;padding:12px 17px max(30px,env(safe-area-inset-bottom));background:linear-gradient(0deg,#081524ff 0%,#081524f8 49%,#10294260 84%,#10294235)}
+ #menu>.menu-card{width:min(100%,420px)}
+ #menu h1{font-size:clamp(51px,14.2vw,88px)}
+ #menu .matchup{display:none}
+ #rotate{display:none}
+}
+#clock.clock-low{color:#ff8894}
+@media(max-height:440px) and (orientation:landscape){
+ #player,#enemy{padding-block:5px}
+ .fighter-name{margin-bottom:2px}
+ .stat{margin-block:2px}
+ #rematchGoal{top:max(85px,calc(env(safe-area-inset-top) + 85px))}
+}
