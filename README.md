@@ -18,7 +18,7 @@ Queue one follow-up while your current punch is moving. When a punch connects, a
 
 ## Fight recap and highlights
 
-After a competitive bout, open Fight Recap to compare strikes and defensive stats. Watch Highlight plays the strongest exchange or finishing fall in slow motion. Replays stay in the current bout's recap.
+After a competitive bout, open Fight Recap to compare strikes and defensive stats. Watch Highlight plays the strongest exchange or finishing fall in slow motion. Pause, scrub the timeline, jump to impact, or change the playback speed while studying the clip. The replay holds on its final frame until you replay it or return to the recap.
 
 ## Career rematches
 

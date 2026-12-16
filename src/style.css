@@ -66,3 +66,11 @@ body.in-fight:has(#rematchGoal:not([hidden])) #signatureTell{top:max(109px,25%)}
 #highlightOverlay{position:absolute;inset:14px 16px auto;display:flex;align-items:center;justify-content:space-between;pointer-events:none}
 #highlightTitle{padding:8px 12px;color:#ffd78e;background:#0b1424f2;border:1px solid #efc16c;border-radius:6px;text-transform:uppercase}
 #stopHighlight{pointer-events:auto;padding:8px 12px}
+#highlightControls{position:fixed;bottom:max(12px,env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);width:min(92vw,470px);background:#0b1424f2;border:1px solid #71869e;border-radius:7px;padding:9px 12px;pointer-events:auto}
+.highlightTimeline{position:relative;margin:0 7px 6px}
+#highlightSeek{display:block;box-sizing:border-box;width:100%;margin:0;accent-color:#83c5ff;cursor:pointer}
+#highlightMarker{position:absolute;top:50%;width:2px;height:12px;transform:translate(-50%,-50%);background:#ffd78e;pointer-events:none}
+.highlightActions{display:flex;align-items:center;justify-content:center;gap:7px;flex-wrap:wrap;font-size:11px}
+.highlightActions button,.highlightActions select{padding:6px;font-size:11px}
+#highlightSpeed{color:#f5f8fc;background:#192a42;border:1px solid #71869e;border-radius:5px}
+#highlightTime{color:#c4d6ec;font-variant-numeric:tabular-nums}

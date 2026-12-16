@@ -59,15 +59,40 @@ const watchHighlight=document.getElementById('watchHighlight')!;
 const highlightOverlay=document.getElementById('highlightOverlay')!;
 const highlightTitle=document.getElementById('highlightTitle')!;
 const stopHighlight=document.getElementById('stopHighlight')!;
+const highlightSeek=document.getElementById('highlightSeek') as HTMLInputElement;
+const highlightSpeed=document.getElementById('highlightSpeed') as HTMLSelectElement;
+const highlightTime=document.getElementById('highlightTime')!;
+const highlightMarker=document.getElementById('highlightMarker')!;
+const toggleHighlight=document.getElementById('toggleHighlight')!;
+let highlightPaused=false;
+const syncHighlight=()=>{
+ highlightSeek.value=String(Math.round(highlight.time*1000));
+ highlightTime.textContent=highlight.time.toFixed(2)+' / '+highlight.duration.toFixed(2)+' s';
+ toggleHighlight.textContent=highlight.ended?'REPLAY':highlightPaused?'PLAY':'PAUSE';
+};
 const closeHighlight=()=>{
  highlight.stop();highlightOverlay.hidden=true;recapMenu.hidden=false;watchHighlight.focus();
 };
 stopHighlight.onclick=closeHighlight;
+toggleHighlight.onclick=()=>{
+ if(highlight.ended){highlight.seek(0);highlightPaused=false;}
+ else highlightPaused=!highlightPaused;
+ syncHighlight();
+};
+highlightSeek.oninput=()=>{
+ highlightPaused=true;highlight.seek(Number(highlightSeek.value)/1000);syncHighlight();
+};
+document.getElementById('jumpHighlight')!.onclick=()=>{
+ highlightPaused=true;highlight.seek(highlight.impactTime);syncHighlight();
+};
 watchHighlight.onclick=()=>{
  const title=highlight.start([m.player.pulled,m.enemy.pulled]);
  if(!title)return;
  spray.reset();ringside.reset();recapMenu.hidden=true;highlightTitle.textContent=title;
- highlightOverlay.hidden=false;stopHighlight.focus();
+ highlightPaused=false;highlightSeek.max=String(Math.ceil(highlight.duration*1000));
+ highlightMarker.style.left=highlight.impactTime/highlight.duration*100+'%';
+ syncHighlight();
+ highlightOverlay.hidden=false;toggleHighlight.focus();
 };
 let recap=new FightRecap();
 recapButton.onclick=()=>{
@@ -214,9 +239,11 @@ document.getElementById('startDrill')!.onclick=()=>{
 replayButton.onclick=()=>start(true,false,drillIndex);
 document.getElementById('changeDrill')!.onclick=openTraining;document.getElementById('pause')!.onclick=()=>{if(m.active)setPaused(true)};document.getElementById('resume')!.onclick=()=>setPaused(false);document.getElementById('restart')!.onclick=()=>start(m.training,careerFight,drillIndex,rematchIndex);document.getElementById('exit')!.onclick=()=>{m.active=false;setPaused(false);clearDrill();rematchResult.hidden=retryRematch.hidden=recapButton.hidden=true;menu(true,'One rink. Two enforcers.');document.getElementById('quick')!.textContent='QUICK FIGHT'};let dynamic=true;try{dynamic=localStorage.getItem('dtg-camera')!=='classic'}catch{}const cameraButtons=['cameraMode','pauseCamera'];const syncCamera=()=>{for(const id of cameraButtons)document.getElementById(id)!.textContent='Camera: '+(dynamic?'Dynamic':'Classic')};for(const id of cameraButtons)document.getElementById(id)!.onclick=()=>{dynamic=!dynamic;try{localStorage.setItem('dtg-camera',dynamic?'dynamic':'classic')}catch{}syncCamera()};syncCamera();let high=false;r.setHighQuality(false);document.getElementById('quality')!.onclick=()=>{high=!high;r.engine.setHardwareScalingLevel(high?1:Math.max(1,devicePixelRatio));r.setHighQuality(high);document.getElementById('quality')!.textContent='Graphics: '+(high?'High':'Low')};window.addEventListener('resize',()=>r.engine.resize());let ui=0;r.engine.runRenderLoop(()=>{const dt=Math.min(.05,r.engine.getDeltaTime()/1000);
 if(highlight.playing){
- if(highlight.update(dt)){
-  ringside.update(a.root.position,b.root.position,r.engine.getRenderWidth()/Math.max(1,r.engine.getRenderHeight()),dt,true,true,false,highlight.falling);
- }else closeHighlight();
+ if(!highlightPaused&&!highlight.ended){
+  highlight.update(dt,Number(highlightSpeed.value));
+  syncHighlight();
+ }
+ ringside.update(a.root.position,b.root.position,r.engine.getRenderWidth()/Math.max(1,r.engine.getRenderHeight()),dt,true,true,false,highlight.falling);
  r.scene.render();
  return;
 }

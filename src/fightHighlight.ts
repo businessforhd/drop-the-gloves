@@ -19,6 +19,15 @@ export class FightHighlight {
   private restorePhysics = true;
   get playing() { return this.restore !== null; }
   get falling() { return !!this.clip && this.clip.priority >= 3 && this.playback >= this.clip.moment; }
+  get duration() {
+    const frames = this.clip?.frames;
+    return frames?.length ? frames[frames.length-1].time - frames[0].time : 0;
+  }
+  get time() { return this.playback - (this.clip?.frames[0]?.time ?? 0); }
+  get impactTime() {
+    return this.clip ? Math.max(0,Math.min(this.duration,this.clip.moment-this.clip.frames[0].time)) : 0;
+  }
+  get ended() { return this.time >= this.duration - .0001; }
   get available() { return (this.clip?.frames.length ?? 0) > 1; }
 
   constructor(private rink: Rink, private fighters: [Character,Character]) {
@@ -56,17 +65,21 @@ export class FightHighlight {
     this.rink.scene.physicsEnabled = false;
     this.fighters.forEach(fighter=>fighter.trackRagdoll(false));
     this.index = 0;
-    this.playback = clip.frames[0].time;
+    this.seek(0);
     return clip.title;
   }
 
-  update(dt: number) {
-    if (!this.playing || !this.clip) return false;
+  update(dt: number, rate: number) {
+    this.seek(this.time + dt * rate);
+  }
+
+  seek(time: number) {
+    if (!this.playing || !this.clip) return;
     const frames = this.clip.frames;
-    this.playback += dt * .72;
-    while (this.index+1 < frames.length && frames[this.index+1].time < this.playback) this.index++;
-    const before = frames[this.index], after = frames[this.index+1];
-    if (!after) return false;
+    this.playback = frames[0].time + Math.max(0,Math.min(this.duration,time));
+    while (this.index > 0 && frames[this.index].time > this.playback) this.index--;
+    while (this.index+1 < frames.length && frames[this.index+1].time <= this.playback) this.index++;
+    const before = frames[this.index], after = frames[this.index+1] ?? before;
     const weight = (this.playback-before.time) / Math.max(.001,after.time-before.time);
     for (const [i,node] of this.nodes.entries()) {
       Vector3.LerpToRef(before.poses[i].position,after.poses[i].position,weight,node.position);
@@ -74,7 +87,6 @@ export class FightHighlight {
       Quaternion.SlerpToRef(before.poses[i].rotation,after.poses[i].rotation,weight,node.rotationQuaternion);
     }
     this.fighters.forEach((fighter,i)=>fighter.updateJersey(before.jersey[i]));
-    return true;
   }
 
   stop() {
